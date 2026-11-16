@@ -317,3 +317,44 @@ describe('F3: rings', () => {
     }
   });
 });
+
+describe('E3: density', () => {
+  it('hexagon cells times their areas add back up to the region total (REVIEW FOCUS 2)', async () => {
+    const res = await analyse(O, 'density', { roi: ROI, layer: personal(pointsLayer), cells: 'hex', sizeKm: 2, measure: 'count' });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.summary['Ô có đối tượng']).toBe(2);
+    const toned = r.geometries.filter((g: { tone?: number }) => g.tone !== undefined);
+    expect(toned.length).toBe(r.summary['Số ô']);
+    // Two points in the region: Σ density × cell area = 2.
+    const total = r.table.rows.reduce((a: number, x: { km2: number; value: number }) => a + x.km2 * x.value, 0);
+    expect(total).toBeCloseTo(2, 1);
+  });
+
+  it('polygon area as a share of each square cell adds up to the clipped area', async () => {
+    const res = await analyse(O, 'density', { roi: ROI, layer: personal(shapesLayer), cells: 'square', sizeKm: 5, measure: 'area' });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    const within = (await analyse(O, 'select_within', { roi: ROI, layers: [personal(shapesLayer)] })).json().summary;
+    const km2 = within['Bản đồ A2 › Hình: diện tích trong vùng (km²)'];
+    const total = r.table.rows.reduce((a: number, x: { km2: number; value: number }) => a + (x.km2 * x.value) / 100, 0);
+    expect(Math.abs(total - km2) / km2).toBeLessThan(0.01);
+  });
+
+  it('REVIEW FOCUS 3: a grid too fine for the region is refused at once, before any grid is built', async () => {
+    const big = { source: 'drawn', geometry: { type: 'Polygon', coordinates: [[[107.6, 15.6], [108.2, 15.6], [108.2, 16.2], [107.6, 16.2], [107.6, 15.6]]] } };
+    const t0 = Date.now();
+    const res = await analyse(O, 'density', { roi: big, layer: personal(pointsLayer), cells: 'hex', sizeKm: 1, measure: 'count' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toMatch(/^Ô quá nhỏ cho vùng này: khoảng [\d.]+ ô \(tối đa 2\.000\)\. Hãy chọn ô lớn hơn\.$/);
+    expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
+  it('ward cells agree with admin_summary', async () => {
+    const roi = { source: 'drawn', geometry: SQUARE };
+    const d = (await analyse(O, 'density', { roi, layer: personal(pointsLayer), cells: 'ward', measure: 'count' })).json();
+    const a = (await analyse(O, 'admin_summary', { roi, layer: personal(pointsLayer), level: 'ward', measure: 'count' })).json();
+    const counted = (rows: { km2?: number; value: number }[], dens: boolean) => rows.reduce((s, x) => s + (dens ? x.km2! * x.value : x.value), 0);
+    expect(Math.round(counted(d.table.rows, true))).toBe(counted(a.table.rows, false));
+  });
+});

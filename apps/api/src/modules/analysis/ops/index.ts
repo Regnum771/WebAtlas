@@ -2,9 +2,10 @@ import type { ZodTypeAny } from 'zod';
 import type { AnalysisOp, AnalysisResult } from '@webatlas/shared';
 import type { Queryable } from '../../assistant/tools/data/helpers';
 import type { AnalysisContext } from '../layerSource';
-import { AdminSummaryInput, BufferInput, RingsInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
+import { AdminSummaryInput, BufferInput, DensityInput, RingsInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
 import { adminSummaryOp } from './adminSummary';
 import { ringsOp } from './rings';
+import { densityOp } from './density';
 import { bufferOp } from './buffer';
 import { elevationProfileOp } from './elevationProfile';
 import { nearestOp } from './nearest';
@@ -29,4 +30,5 @@ export const OPS: Partial<Record<AnalysisOp, OpDef>> = {
   zonal_elevation: { schema: ZonalInput, run: zonalElevationOp },
   admin_summary: { schema: AdminSummaryInput, run: adminSummaryOp, timeoutMs: 10_000 },
   rings: { schema: RingsInput, run: ringsOp },
+  density: { schema: DensityInput, run: densityOp, timeoutMs: 10_000 },
 };

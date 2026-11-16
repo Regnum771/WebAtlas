@@ -102,3 +102,13 @@ export const RingsInput = z.object({
   layers: z.array(LayerRefSchema).min(1).max(5),
 });
 export type RingsInput = z.infer<typeof RingsInput>;
+
+export const DensityInput = z.object({
+  roi: RoiSchema,
+  layer: LayerRefSchema,
+  cells: z.enum(['hex', 'square', 'ward']),
+  sizeKm: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10)]).default(5),
+  measure: z.enum(['count', 'length', 'area', 'sum']),
+  field: z.string().min(1).max(100).optional(),
+});
+export type DensityInput = z.infer<typeof DensityInput>;
