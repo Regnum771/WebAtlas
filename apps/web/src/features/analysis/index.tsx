@@ -9,6 +9,7 @@ import { useAnalysis } from './model/useAnalysis';
 import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
+import { Button } from '../../shared/ui/Button';
 import { AnalysisResultCardView } from './ui/AnalysisResultCard.view';
 
 export interface AnalysisResultSlot {
@@ -44,9 +45,9 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
       onParams={a.setParams} onRun={() => void a.execute()} onCancel={a.cancel}
     />
   ) : a.result ? (
-    <p className="analysis-note">
-      Kết quả ở khung Phân tích.{' '}
-      <button type="button" className="link" onClick={() => openDock('analysis')}>Xem kết quả</button>
+    <p className="m-0 flex flex-wrap items-center gap-1.5 text-label text-ink-2">
+      Kết quả ở khung Phân tích.
+      <Button variant="quiet" size="sm" onClick={() => openDock('analysis')}>Xem kết quả</Button>
     </p>
   ) : null;
 

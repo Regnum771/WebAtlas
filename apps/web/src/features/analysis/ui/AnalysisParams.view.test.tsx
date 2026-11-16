@@ -45,6 +45,36 @@ describe('AnalysisParamsView', () => {
     expect(screen.getByRole('button', { name: 'Chạy' })).toBeDisabled();
   });
 
+  it('Chọn trong vùng lists the layers as checkboxes and toggles one', async () => {
+    const p = props({ tool: 'select_within' });
+    render(<AnalysisParamsView {...p} />);
+    const dams = screen.getByRole('checkbox', { name: 'Đập & hồ chứa' });
+    expect(dams).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sông ngòi' }));
+    expect(p.onParams).toHaveBeenCalledWith({ layerKeys: ['dams', 'rivers'] });
+    await userEvent.click(dams);
+    expect(p.onParams).toHaveBeenLastCalledWith({ layerKeys: [] });
+  });
+
+  it('Gần nhất picks its layer from a list and keeps the count bounds', async () => {
+    const p = props();
+    render(<AnalysisParamsView {...p} />);
+    screen.getByRole('combobox', { name: 'Lớp' }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(await screen.findByRole('option', { name: 'Hồ' }));
+    expect(p.onParams).toHaveBeenCalledWith({ layerKey: 'lakes' });
+    const k = screen.getByRole('spinbutton', { name: 'Số đối tượng' });
+    expect(k).toHaveAttribute('min', '1');
+    expect(k).toHaveAttribute('max', '25');
+  });
+
+  it('Trắc diện độ cao keeps the sample bounds', () => {
+    render(<AnalysisParamsView {...props({ tool: 'elevation_profile' })} />);
+    const n = screen.getByRole('spinbutton', { name: 'Số điểm lấy mẫu' });
+    expect(n).toHaveAttribute('min', '2');
+    expect(n).toHaveAttribute('max', '200');
+  });
+
   it('sits in the tool menu as a plain block, not a glass card', () => {
     const { container } = render(<AnalysisParamsView {...props()} />);
     expect(container.querySelector('.glass-panel')).toBeNull();
