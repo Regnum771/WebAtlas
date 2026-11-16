@@ -358,3 +358,51 @@ describe('E3: density', () => {
     expect(Math.round(counted(d.table.rows, true))).toBe(counted(a.table.rows, false));
   });
 });
+
+describe('E4: enrich', () => {
+  it('gives a dam its province, ward, elevation, nearest river and flood zone', async () => {
+    // A small region around a real dam that has a ward.
+    const { rows: [dam] } = await getPool().query<{ lon: number; lat: number; name: string }>(
+      `SELECT ST_X(d.geom) AS lon, ST_Y(d.geom) AS lat, d.name FROM water.dams_active d
+        WHERE d.geom IS NOT NULL AND EXISTS (SELECT 1 FROM admin.wards w WHERE ST_Intersects(w.geom, d.geom))
+        ORDER BY d.id LIMIT 1`
+    );
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [dam.lon, dam.lat] }, radiusKm: 0.5 };
+    const res = await analyse(O, 'enrich', {
+      roi, layer: { kind: 'official', layerKey: 'dams' }, columns: ['flood_zone', 'province', 'ward', 'elevation', 'nearest_river'],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.table.columns.map((c: { key: string }) => c.key)).toEqual(
+      expect.arrayContaining(['name', 'province', 'ward', 'river', 'river_km', 'flood'])
+    );
+    // Columns come in a fixed order, whatever order they were asked in.
+    expect(r.table.columns.map((c: { key: string }) => c.key).indexOf('province')).toBeLessThan(
+      r.table.columns.map((c: { key: string }) => c.key).indexOf('flood')
+    );
+    const row = r.table.rows.find((x: { name: string }) => x.name === dam.name);
+    expect(row.province).not.toBe('—');
+    expect(row.ward).not.toBe('—');
+    expect(typeof row.river_km).toBe('number');
+  });
+
+  it('a free layer works too, and a point outside every flood zone says so', async () => {
+    const res = await analyse(O, 'enrich', { roi: ROI, layer: personal(pointsLayer), columns: ['flood_zone'] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().summary['Ngoài vùng ngập lụt']).toBe(res.json().summary['Số đối tượng']);
+  });
+
+  it('REVIEW FOCUS 3: too many features is refused before the lookups run', async () => {
+    const m = await newMap(O, 'Nhiều điểm');
+    const layer = await freeLayer(m, 'Lưới', [{ name: 'ten', type: 'text' }], []);
+    await getPool().query(
+      `INSERT INTO workspace.features (layer_id, geom, properties)
+       SELECT $1, ST_SetSRID(ST_MakePoint(108 + (i % 50) * 0.002, 16 + (i / 50) * 0.002), 4326), '{}'::jsonb
+         FROM generate_series(0, 2100) i`,
+      [layer]
+    );
+    const res = await analyse(O, 'enrich', { roi: ROI, layer: { kind: 'personal', mapId: m, layerId: layer }, columns: ['province'] });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe('Có 2.101 đối tượng trong vùng (tối đa 2.000). Hãy thu nhỏ vùng.');
+  });
+});

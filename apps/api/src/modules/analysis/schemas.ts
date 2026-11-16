@@ -112,3 +112,12 @@ export const DensityInput = z.object({
   field: z.string().min(1).max(100).optional(),
 });
 export type DensityInput = z.infer<typeof DensityInput>;
+
+export const ENRICH_COLUMNS = ['province', 'ward', 'elevation', 'nearest_river', 'flood_zone'] as const;
+export const EnrichInput = z.object({
+  roi: RoiSchema,
+  layer: LayerRefSchema,
+  columns: z.array(z.enum(ENRICH_COLUMNS)).min(1, 'Chọn ít nhất một thuộc tính')
+    .transform((cs) => ENRICH_COLUMNS.filter((c) => cs.includes(c))),
+});
+export type EnrichInput = z.infer<typeof EnrichInput>;
