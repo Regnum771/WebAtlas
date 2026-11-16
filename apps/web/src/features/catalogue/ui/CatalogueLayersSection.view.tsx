@@ -4,6 +4,7 @@ import { JobProgressView } from '../../my-maps/ui/JobProgress.view';
 import { fetchCatalogueLegend, type CatalogueItem } from '../api/catalogue.api';
 import { markGoneIfDenied, type CatalogueLayer } from '../model/catalogue.store';
 import { canCopy, type SaveMode, type SaveToMapState } from '../model/saveToMap';
+import { TOOL_HEADING_CLASS } from '../../../shared/ui/ToolSection';
 
 /** Saving a layer into a personal map; absent for an anonymous visitor, who has none. */
 export type SaveToMapProps = SaveToMapState & {
@@ -114,7 +115,7 @@ export function CatalogueLayersSectionView({ layers, onChange, onRemove, save }:
   if (layers.length === 0) return null;
   return (
     <section className="catalogue-layers" aria-label="Lớp từ Danh mục">
-      <h3 className="tool-heading">Lớp từ Danh mục</h3>
+      <h3 className={`${TOOL_HEADING_CLASS} mb-gap`}>Lớp từ Danh mục</h3>
       <ul>
         {layers.map((l) => <Row key={l.item.id} layer={l} onChange={onChange} onRemove={onRemove} save={save} />)}
       </ul>

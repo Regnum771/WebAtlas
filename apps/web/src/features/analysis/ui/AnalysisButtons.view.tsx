@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { SquareDashed, Sigma, TrendingUp, LocateFixed } from 'lucide-react';
 import { ROI_TOOLS, type Availability, type RoiTool } from '../../roi/model/toolAvailability';
 import { ANALYSIS_TOOL_LABELS } from '../model/tools';
+import { ToolSection } from '../../../shared/ui/ToolSection';
 
 const ICONS: Record<RoiTool, ReactNode> = {
   select_within: <SquareDashed size={16} aria-hidden="true" />,
@@ -27,7 +28,7 @@ export function AnalysisButtonsView({ active, availability, hasRegion, onOpen }:
   const baseId = useId();
   const sharedReasonId = `${baseId}-no-region`;
   return (
-    <div className="tool-section" role="group" aria-label="Phân tích">
+    <ToolSection label="Phân tích">
       {ROI_TOOLS.map((tool) => {
         const a = availability[tool];
         const reasonId = a.enabled ? undefined : hasRegion ? `${baseId}-${tool}` : sharedReasonId;
@@ -48,6 +49,6 @@ export function AnalysisButtonsView({ active, availability, hasRegion, onOpen }:
         );
       })}
       {!hasRegion && <p id={sharedReasonId} className="analysis-tool-reason">Vẽ hoặc chọn một vùng trước.</p>}
-    </div>
+    </ToolSection>
   );
 }

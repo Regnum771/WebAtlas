@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../../../shared/ui/Button';
 import { useMeasure, type MeasureMode } from '../model/useMeasure';
+import { ToolActions, ToolSection } from '../../../shared/ui/ToolSection';
 
 type MeasureKind = Exclude<MeasureMode, 'none'>;
 
@@ -18,8 +19,8 @@ export interface MeasureToolViewProps {
 /** Passive view: the two measurements and the current reading. */
 export function MeasureToolView({ mode, value, onMeasure }: MeasureToolViewProps) {
   return (
-    <div className="tool-section">
-      <div className="tool-buttons">
+    <ToolSection>
+      <ToolActions>
         {KINDS.map(({ kind, label }) => (
           <Button
             key={kind}
@@ -31,9 +32,9 @@ export function MeasureToolView({ mode, value, onMeasure }: MeasureToolViewProps
             {label}
           </Button>
         ))}
-      </div>
-      <output className="measure-value">{value}</output>
-    </div>
+      </ToolActions>
+      <output className="block text-panel font-semibold tabular-nums empty:hidden">{value}</output>
+    </ToolSection>
   );
 }
 

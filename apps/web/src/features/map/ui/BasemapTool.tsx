@@ -17,7 +17,7 @@ export interface BasemapToolViewProps {
 /** Passive view: the basemaps as one radio group; the one in use is filled. */
 export function BasemapToolView({ active, onBasemap }: BasemapToolViewProps) {
   return (
-    <div className="tool-buttons" role="radiogroup" aria-label="Nền bản đồ">
+    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Nền bản đồ">
       {BASEMAP_OPTIONS.map((opt) => (
         <Button
           key={opt.id}

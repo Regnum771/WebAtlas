@@ -5,6 +5,7 @@ import { Spinner } from '../../../shared/ui/Spinner';
 import type { CatalogueItem, CatalogueKind } from '../api/catalogue.api';
 import type { PickerStatus } from '../model/useCataloguePickerPresenter';
 import { SavePanel, type SaveToMapProps } from './CatalogueLayersSection.view';
+import { ToolActions, ToolSection } from '../../../shared/ui/ToolSection';
 
 export interface CataloguePickerViewProps {
   query: string;
@@ -44,7 +45,7 @@ export function CataloguePickerView(p: CataloguePickerViewProps) {
     p.onSearch();
   };
   return (
-    <div className="tool-section catalogue-picker">
+    <ToolSection className="catalogue-picker">
       <form className="catalogue-search" onSubmit={onSubmit} role="search">
         <input
           className="input"
@@ -96,18 +97,18 @@ export function CataloguePickerView(p: CataloguePickerViewProps) {
       )}
 
       {p.status === 'ok' && pages > 1 && (
-        <div className="tool-buttons">
+        <ToolActions>
           <Button size="sm" disabled={p.page <= 1} onClick={() => p.onPage(p.page - 1)}>Trước</Button>
           <span className="hint">{`Trang ${p.page}/${pages}`}</span>
           <Button size="sm" disabled={p.page >= pages} onClick={() => p.onPage(p.page + 1)}>Sau</Button>
-        </div>
+        </ToolActions>
       )}
 
       {p.canUpload && (
-        <div className="tool-buttons">
+        <ToolActions>
           <Button size="sm" onClick={p.onUpload}>Tải chuỗi thời gian lên</Button>
-        </div>
+        </ToolActions>
       )}
-    </div>
+    </ToolSection>
   );
 }
