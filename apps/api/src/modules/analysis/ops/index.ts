@@ -2,11 +2,12 @@ import type { ZodTypeAny } from 'zod';
 import type { AnalysisOp, AnalysisResult } from '@webatlas/shared';
 import type { Queryable } from '../../assistant/tools/data/helpers';
 import type { AnalysisContext } from '../layerSource';
-import { AdminSummaryInput, BufferInput, DensityInput, EnrichInput, RingsInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
+import { AdminSummaryInput, BufferInput, DensityInput, EnrichInput, RingsInput, VersionChangesInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
 import { adminSummaryOp } from './adminSummary';
 import { ringsOp } from './rings';
 import { densityOp } from './density';
 import { enrichOp } from './enrich';
+import { versionChangesOp } from './versionChanges';
 import { bufferOp } from './buffer';
 import { elevationProfileOp } from './elevationProfile';
 import { nearestOp } from './nearest';
@@ -33,4 +34,5 @@ export const OPS: Partial<Record<AnalysisOp, OpDef>> = {
   rings: { schema: RingsInput, run: ringsOp },
   density: { schema: DensityInput, run: densityOp, timeoutMs: 10_000 },
   enrich: { schema: EnrichInput, run: enrichOp, timeoutMs: 15_000 },
+  version_changes: { schema: VersionChangesInput, run: versionChangesOp, timeoutMs: 10_000 },
 };

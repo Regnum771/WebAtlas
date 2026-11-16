@@ -121,3 +121,11 @@ export const EnrichInput = z.object({
     .transform((cs) => ENRICH_COLUMNS.filter((c) => cs.includes(c))),
 });
 export type EnrichInput = z.infer<typeof EnrichInput>;
+
+export const VersionChangesInput = z.object({
+  roi: RoiSchema,
+  layerKey: z.enum(EDITABLE_LAYER_KEYS),
+  fromVersionId: z.string().uuid('Mã phiên bản không hợp lệ'),
+  toVersionId: z.string().uuid('Mã phiên bản không hợp lệ'),
+});
+export type VersionChangesInput = z.infer<typeof VersionChangesInput>;

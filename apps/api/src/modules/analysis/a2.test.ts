@@ -406,3 +406,91 @@ describe('E4: enrich', () => {
     expect(res.json().error.message).toBe('Có 2.101 đối tượng trong vùng (tối đa 2.000). Hãy thu nhỏ vùng.');
   });
 });
+
+describe('E5: version_changes and the version list', () => {
+  // An inactive, non-draft edit version of dams on top of the active one, written by SQL: dam A
+  // renamed and moved 100 m, a new feature beside it, and dam B (far away) renamed. Never
+  // activated, so the _active views and the map do not see it.
+  let version: string;
+  let active: string;
+  let a: { name: string; lon: number; lat: number };
+  beforeAll(async () => {
+    const pool = getPool();
+    ({ rows: [{ id: active }] } = await pool.query<{ id: string }>(`SELECT id FROM app.dataset_versions WHERE layer_key = 'dams' AND is_active`));
+    ({ rows: [{ id: version }] } = await pool.query<{ id: string }>(
+      `INSERT INTO app.dataset_versions (layer_key, kind, parent_version_id, source, label, is_active)
+       VALUES ('dams', 'edit', $1, 'a2-test', 'A2 kiểm thử', false) RETURNING id`, [active]
+    ));
+    const { rows: dams } = await pool.query<{ id: string; name: string; lon: number; lat: number }>(
+      `SELECT id, name, ST_X(geom) AS lon, ST_Y(geom) AS lat FROM water.dams_active WHERE geom IS NOT NULL ORDER BY id LIMIT 1`
+    );
+    a = dams[0];
+    const { rows: [b] } = await pool.query<{ id: string }>(
+      `SELECT id FROM water.dams_active WHERE geom IS NOT NULL
+        ORDER BY geom <-> ST_SetSRID(ST_MakePoint($1, $2), 4326) DESC LIMIT 1`, [a.lon, a.lat]
+    );
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`CREATE TEMP TABLE a2_rows ON COMMIT DROP AS SELECT * FROM water.dams WHERE id = ANY($1::uuid[])`, [[a.id, b.id]]);
+      await c.query(
+        `UPDATE a2_rows SET id = gen_random_uuid(), dataset_version_id = $1, is_current = false,
+                name = CASE WHEN id = $2 THEN 'A2 đổi tên' ELSE 'A2 xa' END,
+                geom = CASE WHEN id = $2 THEN ST_Translate(geom, 0.001, 0) ELSE geom END`,
+        [version, a.id]
+      );
+      await c.query(`INSERT INTO water.dams SELECT * FROM a2_rows`);
+      await c.query('COMMIT');
+    } finally {
+      await c.query('ROLLBACK').catch(() => {});
+      c.release();
+    }
+    const cols = (await pool.query<{ c: string }>(
+      `SELECT column_name AS c FROM information_schema.columns WHERE table_schema = 'water' AND table_name = 'dams'
+        AND column_name NOT IN ('id', 'external_id', 'dataset_version_id', 'is_current', 'name', 'geom')`
+    )).rows.map((r) => r.c);
+    await pool.query(
+      `INSERT INTO water.dams (id, external_id, dataset_version_id, is_current, name, geom, ${cols.join(', ')})
+       SELECT gen_random_uuid(), 902001, $1, false, 'A2 mới', ST_Translate(geom, 0.01, 0.01), ${cols.join(', ')}
+         FROM water.dams WHERE id = $2`,
+      [version, a.id]
+    );
+  });
+  afterAll(async () => {
+    await runStages([
+      () => getPool().query(`DELETE FROM water.dams WHERE dataset_version_id = $1`, [version]),
+      () => getPool().query(`DELETE FROM app.dataset_versions WHERE id = $1`, [version]),
+    ]);
+  });
+
+  it('lists the added and changed features inside the region, and nothing outside it', async () => {
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [a.lon, a.lat] }, radiusKm: 5 };
+    const res = await analyse('anon', 'version_changes', { roi, layerKey: 'dams', fromVersionId: active, toVersionId: version });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    const byName = Object.fromEntries(r.table.rows.map((x: { name: string }) => [x.name, x]));
+    expect(byName['A2 đổi tên']).toMatchObject({ kind: 'Sửa' });
+    expect(byName['A2 đổi tên'].what).toContain('name');
+    expect(byName['A2 đổi tên'].what).toContain('Đổi vị trí');
+    expect(byName['A2 mới']).toMatchObject({ kind: 'Thêm' });
+    expect(byName['A2 xa']).toBeUndefined();
+    expect(r.summary).toMatchObject({ 'Thêm': 1, 'Sửa': 1, 'Xoá': 0, 'Đến phiên bản': 'A2 kiểm thử' });
+  });
+
+  it('a version of another layer is refused', async () => {
+    const { rows: [lake] } = await getPool().query<{ id: string }>(`SELECT id FROM app.dataset_versions WHERE layer_key = 'lakes' AND draft_status IS NULL LIMIT 1`);
+    const res = await analyse('anon', 'version_changes', { roi: ROI, layerKey: 'dams', fromVersionId: lake.id, toVersionId: version });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe('Phiên bản không thuộc lớp này.');
+  });
+
+  it('the version list is public and leaves drafts out', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/layers/dams/versions', remoteAddress: ADDRESS.anon });
+    expect(res.statusCode).toBe(200);
+    const listed = res.json().versions.map((v: { id: string }) => v.id);
+    expect(listed).toContain(version);
+    const { rows: drafts } = await getPool().query<{ id: string }>(`SELECT id FROM app.dataset_versions WHERE layer_key = 'dams' AND draft_status IS NOT NULL`);
+    for (const d of drafts) expect(listed).not.toContain(d.id);
+    expect((await app.inject({ method: 'GET', url: '/api/layers/nope/versions', remoteAddress: ADDRESS.anon })).statusCode).toBe(400);
+  });
+});
