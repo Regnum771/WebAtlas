@@ -4,6 +4,7 @@ import { formatKm2 } from './format';
 export const ROI_TOOLS = [
   'select_within', 'zonal_elevation', 'elevation_profile', 'nearest',
   'admin_summary', 'density', 'enrich', 'version_changes', 'nearest_facility', 'rings', 'distance',
+  'raster_stats', 'slope_aspect',
 ] as const;
 export type RoiTool = (typeof ROI_TOOLS)[number];
 
@@ -14,6 +15,8 @@ const BOUNDED_AREA_TOOLS: Partial<Record<RoiTool, string>> = {
   density: 'mật độ',
   enrich: 'gắn thuộc tính',
   version_changes: 'thay đổi giữa hai phiên bản',
+  raster_stats: 'thống kê raster',
+  slope_aspect: 'độ dốc và hướng dốc',
 };
 
 /** Mirrors apps/api/src/modules/analysis/ops/zonalElevation.ts's ceiling (spec C-3). */

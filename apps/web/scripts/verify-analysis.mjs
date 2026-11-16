@@ -354,9 +354,9 @@ async function runViewport(browser, viewport) {
   const headings = await page.evaluate(() => window.__va.groupHeadings());
   const menuProblems = await page.evaluate(() => window.__va.menuProblems());
   check(
-    JSON.stringify(headings) === JSON.stringify(['Trong vùng', 'Khoảng cách', 'Địa hình và dòng chảy'])
-      && tools.length === 11 && tools.every(([, off, why]) => off && why === 'Vẽ hoặc chọn một vùng trước.') && menuProblems.length === 0,
-    vp, '1', 'menu groups, eleven tools waiting for a region, menu clear of the bar',
+    JSON.stringify(headings) === JSON.stringify(['Trong vùng', 'Khoảng cách', 'Địa hình và dòng chảy', 'Raster'])
+      && tools.length === 13 && tools.every(([, off, why]) => off && why === 'Vẽ hoặc chọn một vùng trước.') && menuProblems.length === 0,
+    vp, '1', 'menu groups, thirteen tools waiting for a region, menu clear of the bar',
     `${headings.join('/')}; ${JSON.stringify(tools)}; ${menuProblems.join('; ')}`,
   );
   await shot(page, '1-menu');

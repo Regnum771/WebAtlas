@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEFAULT_PARAMS } from '../model/tools';
-import { officialOptions } from '../model/layerOptions';
+import { TERRAIN_OPTIONS, officialOptions } from '../model/layerOptions';
 import { AnalysisParamsView, type AnalysisParamsViewProps } from './AnalysisParams.view';
 
 const LAYERS = { official: officialOptions(), personal: [] };
@@ -82,5 +82,20 @@ describe('AnalysisParamsView', () => {
   it('sits in the tool menu as a plain block, not a glass card', () => {
     const { container } = render(<AnalysisParamsView {...props()} />);
     expect(container.querySelector('.glass-panel')).toBeNull();
+  });
+
+  it('Thống kê raster: terrain and personal rasters grouped; the threshold field shows in threshold mode', async () => {
+    const rasters = [...TERRAIN_OPTIONS, { value: 'p:m:r', ref: { kind: 'personal' as const, mapId: 'm', layerId: 'r' }, label: 'Khảo sát › Mưa', group: 'personal' as const }];
+    const p = props({ tool: 'raster_stats', rasters });
+    const { rerender } = render(<AnalysisParamsView {...p} />);
+    screen.getByRole('combobox', { name: 'Raster' }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('group', { name: 'Địa hình' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Khảo sát › Mưa' }));
+    expect(p.onParams).toHaveBeenCalledWith({ raster: { kind: 'personal', mapId: 'm', layerId: 'r' } });
+    expect(screen.queryByRole('textbox', { name: 'Ngưỡng' })).toBeNull();
+    rerender(<AnalysisParamsView {...p} params={{ ...DEFAULT_PARAMS, rasterMode: 'threshold' }} />);
+    expect(screen.getByRole('textbox', { name: 'Ngưỡng' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chạy' })).toBeDisabled();
   });
 });

@@ -157,7 +157,8 @@ describe('CommandPalette', () => {
       'Tắt hết lớp', 'In và xuất', 'Trợ lý/',
       ...[
         'Chọn trong vùng', 'Thống kê theo đơn vị hành chính', 'Mật độ', 'Gắn thuộc tính', 'Thay đổi giữa hai phiên bản',
-        'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Trắc diện độ cao',
+        'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Độ dốc và hướng dốc', 'Trắc diện độ cao',
+      'Thống kê raster',
       ].map((l) => `Phân tích: ${l}`),
     ]);
     await user.click(screen.getByRole('option', { name: 'Tắt hết lớp' }));

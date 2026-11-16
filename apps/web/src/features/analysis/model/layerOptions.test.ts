@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapDetail } from '../../my-maps/api/workspace.api';
-import { officialOptions, personalOptions, refKey } from './layerOptions';
+import { TERRAIN_OPTIONS, officialOptions, personalOptions, personalRasterOptions, refKey } from './layerOptions';
 
 const layer = (over: Record<string, unknown>) => ({
   id: 'l1', kind: 'free', title: 'Điểm', position: 0, style: {}, geometryType: 'point', fields: [], layerKey: null,
@@ -36,5 +36,19 @@ describe('layer options', () => {
     expect(o[2].disabledReason).toBe('Lớp raster — dùng Thống kê raster');
     expect(o[3].disabledReason).toMatch(/^Lớp liên kết Danh mục/);
     expect(refKey(o[0].ref)).toBe('p:m1:free');
+  });
+});
+
+describe('raster options', () => {
+  it('terrain rasters always; personal rasters with one band enabled, several bands disabled', () => {
+    expect(TERRAIN_OPTIONS.map((o) => o.label)).toEqual(['Độ cao (DEM)', 'Độ dốc', 'Hướng dốc']);
+    const o = personalRasterOptions([map([
+      layer({ id: 'r1', kind: 'raster', geometryType: null, raster: { bands: 1 } }),
+      layer({ id: 'r3', kind: 'raster', geometryType: null, raster: { bands: 4 } }),
+      layer({ id: 'f', kind: 'free' }),
+    ])]);
+    expect(o.map((x) => [x.value, x.disabledReason ?? null])).toEqual([
+      ['p:m1:r1', null], ['p:m1:r3', 'Ảnh nhiều kênh — chưa thống kê được'],
+    ]);
   });
 });

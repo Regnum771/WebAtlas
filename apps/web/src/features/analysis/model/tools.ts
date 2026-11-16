@@ -1,4 +1,4 @@
-import type { AnalysisOp, EditableLayerKey, LayerRef, Roi } from '@webatlas/shared';
+import type { AnalysisOp, EditableLayerKey, LayerRef, RasterRef, Roi } from '@webatlas/shared';
 import type { RoiTool } from '../../roi/model/toolAvailability';
 
 /** Every op keeps its label: result cards and the print page name results by op. */
@@ -59,6 +59,11 @@ export interface AnalysisParams {
   distancesText: string;
   ringLayers: LayerRef[];
   to: DistanceTarget | null;
+  raster: RasterRef;
+  rasterMode: 'values' | 'classes' | 'threshold';
+  thresholdOp: 'gte' | 'lte';
+  /** As typed; a number once valid. */
+  thresholdText: string;
 }
 
 const DAMS: LayerRef = { kind: 'official', layerKey: 'dams' };
@@ -69,7 +74,14 @@ export const DEFAULT_PARAMS: AnalysisParams = {
   cells: 'hex', sizeKm: 5, columns: ['province', 'ward', 'nearest_river'],
   versionLayerKey: 'dams', fromVersionId: null, toVersionId: null,
   target: { kind: 'shelters' }, distancesText: '1, 3, 5', ringLayers: [DAMS], to: null,
+  raster: { kind: 'terrain', name: 'dem' }, rasterMode: 'values', thresholdOp: 'gte', thresholdText: '',
 };
+
+/** The threshold typed for Thống kê raster, accepting a decimal comma. */
+export function parseThreshold(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  return t !== '' && Number.isFinite(Number(t)) ? Number(t) : null;
+}
 
 /** The distances typed for Vùng đệm nhiều vòng, or the reason they cannot be used. */
 export function parseDistances(text: string): { km: number[] } | { error: string } {
@@ -100,6 +112,8 @@ export function paramsProblem(tool: RoiTool, p: AnalysisParams): string | null {
       return p.ringLayers.length === 0 ? 'Chọn ít nhất một lớp.' : null;
     }
     case 'distance': return p.to ? null : 'Chọn điểm đến trên bản đồ.';
+    case 'raster_stats':
+      return p.rasterMode === 'threshold' && parseThreshold(p.thresholdText) === null ? 'Nhập ngưỡng là một số.' : null;
     default: return null;
   }
 }
@@ -127,5 +141,11 @@ export function buildInput(tool: RoiTool, params: AnalysisParams, roi: Roi): obj
       const { label: _label, ...to } = p.to ?? { point: [0, 0], label: '' };
       return { roi, to };
     }
+    case 'raster_stats':
+      return {
+        roi, raster: p.raster, mode: p.rasterMode,
+        ...(p.rasterMode === 'threshold' ? { threshold: { op: p.thresholdOp, value: parseThreshold(p.thresholdText) ?? 0 } } : {}),
+      };
+    case 'slope_aspect': return { roi };
   }
 }

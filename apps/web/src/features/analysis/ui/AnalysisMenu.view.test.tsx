@@ -19,17 +19,18 @@ describe('AnalysisMenuView', () => {
     render(<AnalysisMenuView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Chọn trong vùng', 'Thống kê theo đơn vị hành chính', 'Mật độ', 'Gắn thuộc tính', 'Thay đổi giữa hai phiên bản',
-      'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Trắc diện độ cao',
+      'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Độ dốc và hướng dốc', 'Trắc diện độ cao',
+      'Thống kê raster',
     ]);
   });
 
   it('groups the tools under their headings, and only groups that have tools', () => {
     render(<AnalysisMenuView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
-      'Trong vùng', 'Khoảng cách', 'Địa hình và dòng chảy',
+      'Trong vùng', 'Khoảng cách', 'Địa hình và dòng chảy', 'Raster',
     ]);
     const terrain = screen.getByRole('group', { name: 'Địa hình và dòng chảy' });
-    expect(within(terrain).getAllByRole('button').map((b) => b.textContent)).toEqual(['Thống kê độ cao', 'Trắc diện độ cao']);
+    expect(within(terrain).getAllByRole('button').map((b) => b.textContent)).toEqual(['Thống kê độ cao', 'Độ dốc và hướng dốc', 'Trắc diện độ cao']);
     expect(screen.queryByRole('group', { name: 'Thiên tai' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Phân tích' })).toBeInTheDocument();
   });
