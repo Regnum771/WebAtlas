@@ -27,6 +27,10 @@
  *  16. Vùng đệm nhiều vòng "1, 3, 5": three rings in the table.
  *  17. Khoảng cách: Chọn trên bản đồ, a click, and a distance.
  *  18. Signed in: personal layers and Lưu vào Bản của tôi. Not built yet; always SKIPPED.
+ *  A3, on the same box (needs the terrain stage's COGs):
+ *  19. Thống kê raster on Độ cao: the value histogram and a mean in metres.
+ *  20. Mật độ theo lớp on Độ dốc: classes as bars.
+ *  21. Độ dốc và hướng dốc: six slope classes and the share of each direction.
  *
  * A screenshot per step and width goes to --out, and so does the CSV. Exits 1 on any FAIL.
  *
@@ -316,6 +320,31 @@ async function a2Checks(page, vp, dir, shot) {
   });
   check(dist?.title === 'Khoảng cách' && /\d/.test(dist.summary['Khoảng cách (km)'] ?? ''), vp, '17', 'Khoảng cách: pick on the map, a distance', JSON.stringify(dist));
   await shot(page, '17-distance');
+  await closeDock(page);
+  await a3Checks(page, vp, shot);
+}
+
+async function a3Checks(page, vp, shot) {
+  // 19.
+  const dem = await runA2(page, 'Thống kê raster');
+  // The card shows a "… (m)" figure as an elevation: the unit moves into the value ("631 m").
+  check(dem?.figure === 'Phân bố giá trị — Độ cao (DEM)' && /\d/.test(dem.summary['Trung bình'] ?? ''), vp, '19',
+    'Thống kê raster on Độ cao: histogram and mean', JSON.stringify(dem));
+  await shot(page, '19-raster-dem');
+  await closeDock(page);
+  // 20.
+  const cls = await runA2(page, 'Thống kê raster', async () => {
+    await choose(page, 'Raster', 'Độ dốc');
+    await choose(page, 'Chế độ', 'Mật độ theo lớp');
+  });
+  check(cls?.figure === 'Diện tích theo lớp — Độ dốc' && Number(cls.summary['Số lớp']) >= 2, vp, '20', 'Mật độ theo lớp on Độ dốc: classes as bars', JSON.stringify(cls));
+  await shot(page, '20-raster-classes');
+  await closeDock(page);
+  // 21.
+  const sa = await runA2(page, 'Độ dốc và hướng dốc');
+  check(sa?.figure === 'Diện tích theo lớp — Cấp độ dốc' && 'Hướng Bắc (%)' in (sa.summary ?? {}), vp, '21',
+    'Độ dốc và hướng dốc: six slope classes and the directions', JSON.stringify(sa));
+  await shot(page, '21-slope');
   await closeDock(page);
 }
 

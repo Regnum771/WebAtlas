@@ -29,12 +29,12 @@ function TooltipBody({ active, payload, unit }: { active?: boolean; payload?: { 
 export function ResultBarsView({ chart, table, source }: { chart: AnalysisChart; table: AnalysisTable; source?: string }) {
   const data: Datum[] = table.rows
     .map((r) => ({ name: String(r[chart.categoryKey] ?? '—'), value: Number(r[chart.valueKey] ?? 0) }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, MAX_BARS);
+    .sort((a, b) => (chart.keepOrder ? 0 : b.value - a.value))
+    .slice(0, chart.keepOrder ? table.rows.length : MAX_BARS);
   const unit = chart.unit ?? table.columns.find((c) => c.key === chart.valueKey)?.unit;
   const config = { value: { label: chart.label, color: COLOR } } satisfies ChartConfig;
   const height = Math.max(120, data.length * 22 + 24);
-  const top = data[0];
+  const top = [...data].sort((a, b) => b.value - a.value)[0];
 
   const drawing = (
     <ChartContainer config={config} className="w-full" style={{ height }} initialDimension={{ width: 460, height }}>

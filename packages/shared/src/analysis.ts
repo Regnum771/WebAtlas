@@ -33,7 +33,11 @@ export interface AnalysisTable {
 }
 
 /** One bar series drawn from the result's table: a category column and a value column. */
-export interface AnalysisChart { kind: 'bar'; label: string; unit?: string; categoryKey: string; valueKey: string }
+export interface AnalysisChart {
+  kind: 'bar'; label: string; unit?: string; categoryKey: string; valueKey: string;
+  /** Ordered categories (classes, a histogram): draw them in table order, not largest first. */
+  keepOrder?: boolean;
+}
 
 export interface AnalysisLegend { label: string; unit?: string; classes: { tone: Tone; min: number; max: number }[] }
 

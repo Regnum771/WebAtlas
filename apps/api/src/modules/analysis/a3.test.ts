@@ -109,7 +109,7 @@ describe('raster_stats', () => {
     const r = (await analyse(O, 'raster_stats', { roi: ROI, raster: personal(rasterLayer), mode: 'classes' })).json();
     expect(r.summary['Cách chia']).toBe('5 khoảng đều nhau');
     expect(r.table.rows.reduce((a: number, x: { share: number }) => a + x.share, 0)).toBeCloseTo(100, 0);
-    expect(r.legend.classes).toHaveLength(5);
+    expect(r.legend).toBeUndefined();
   });
 
   it('REVIEW FOCUS 3: a stranger gets the 404 of a missing map; signed out is 401', async () => {
@@ -162,7 +162,7 @@ describe('slope_aspect', () => {
       expect(r.summary['Độ dốc trung bình (°)']).toBeCloseTo(12.6, 0);
       expect(r.summary['Hướng Đông (%)']).toBeCloseTo(100, 0);
       expect(r.summary['Bằng phẳng, dốc dưới 1° (%)']).toBe(0);
-      expect(r.legend.classes).toHaveLength(6);
+      expect(r.table.rows).toHaveLength(6);
     } finally {
       if (before === undefined) delete process.env.TERRAIN_DIR; else process.env.TERRAIN_DIR = before;
       rmSync(dir, { recursive: true, force: true });

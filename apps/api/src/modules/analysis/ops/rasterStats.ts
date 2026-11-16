@@ -1,4 +1,4 @@
-import type { AnalysisLegend, AnalysisResult, Roi, Tone } from '@webatlas/shared';
+import type { AnalysisResult, Roi } from '@webatlas/shared';
 import type { Queryable } from '../../assistant/tools/data/helpers';
 import { resolveRoi } from '../../roi/resolve';
 import type { AnalysisContext } from '../layerSource';
@@ -11,15 +11,12 @@ import { requireAreaWithin, roundSig, round2 } from './common';
 const TOOL = 'Thống kê raster';
 const fmt = (v: number) => roundSig(v, 4);
 
-/** Tones spread over the classes in order (a sequential ramp, 1–4; tone 0 is "nothing"). */
-export function classLegend(classes: ClassShare[], label: string, unit?: string): AnalysisLegend {
-  const n = classes.length;
-  const toneAt = (i: number) => (n === 1 ? 4 : 1 + Math.round((i * 3) / (n - 1))) as Tone;
-  return { label, ...(unit ? { unit } : {}), classes: classes.map((c, i) => ({ tone: toneAt(i), min: fmt(c.min), max: fmt(c.max) })) };
-}
-
-/** The class table, chart and legend shared by Thống kê raster and Độ dốc và hướng dốc. */
-export function classResult(classes: ClassShare[], label: string, unit?: string) {
+/**
+ * The class table and chart shared by Thống kê raster and Độ dốc và hướng dốc. No legend: nothing
+ * on the map is coloured by these classes (the raster itself keeps its own style), so a legend would
+ * key nothing, and more than four classes would have to share tones.
+ */
+export function classResult(classes: ClassShare[], label: string, _unit?: string) {
   return {
     table: {
       columns: [
@@ -29,8 +26,7 @@ export function classResult(classes: ClassShare[], label: string, unit?: string)
       ],
       rows: classes.map((c) => ({ cls: c.label, km2: round2(c.km2), share: round2(c.share) })),
     },
-    chart: { kind: 'bar' as const, label: `Diện tích theo lớp — ${label}`, unit: 'km²', categoryKey: 'cls', valueKey: 'km2' },
-    legend: classLegend(classes, label, unit),
+    chart: { kind: 'bar' as const, label: `Diện tích theo lớp — ${label}`, unit: 'km²', categoryKey: 'cls', valueKey: 'km2', keepOrder: true },
   };
 }
 
@@ -72,7 +68,7 @@ export async function rasterStatsOp(db: Queryable, input: RasterStatsInput, ctx:
         columns: [{ key: 'bin', label: `Khoảng giá trị${u}` }, { key: 'km2', label: 'Diện tích', unit: 'km²', numeric: true }],
         rows: s.histogram.map((b) => ({ bin: `${fmt(b.from)}–${fmt(b.to)}`, km2: round2(b.km2) })),
       },
-      chart: { kind: 'bar', label: `Phân bố giá trị — ${src.label}`, unit: 'km²', categoryKey: 'bin', valueKey: 'km2' },
+      chart: { kind: 'bar', label: `Phân bố giá trị — ${src.label}`, unit: 'km²', categoryKey: 'bin', valueKey: 'km2', keepOrder: true },
       ...(attribution ? { attribution } : {}),
     };
   }

@@ -44,6 +44,8 @@ export interface AnalysisChart {
     unit?: string;
     categoryKey: string;
     valueKey: string;
+    /** Ordered categories (classes, a histogram): draw them in table order, not largest first. */
+    keepOrder?: boolean;
 }
 export interface AnalysisLegend {
     label: string;
