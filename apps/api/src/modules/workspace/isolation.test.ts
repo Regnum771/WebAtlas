@@ -193,7 +193,12 @@ const RASTER_ROUTES = new Set([
   'PATCH /maps/:mapId/layers/:layerId', 'DELETE /maps/:mapId/layers/:layerId', 'GET /maps/:mapId/layers/:layerId/raster',
 ]);
 // Routes that are not map-scoped; each has its own check below.
-const OTHER_ROUTES = ['GET /api/workspace/maps', 'POST /api/workspace/maps', 'GET /api/workspace/share-targets', 'GET /api/workspace/admin/summary'];
+// POST /maps/from-features (A2) names its map in the body, not the URL; that a stranger gets the
+// map's 404 through it is proven in modules/analysis/a2.test.ts ("into an existing map").
+const OTHER_ROUTES = [
+  'GET /api/workspace/maps', 'POST /api/workspace/maps', 'GET /api/workspace/share-targets', 'GET /api/workspace/admin/summary',
+  'POST /api/workspace/maps/from-features',
+];
 
 type OwnerCase = { method: Method; pattern: string; notFound: string };
 // Owner-scoped, not map-scoped: an upload or a job belongs to its owner alone. Each is swept with

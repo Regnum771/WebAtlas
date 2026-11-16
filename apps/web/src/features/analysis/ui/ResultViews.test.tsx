@@ -50,4 +50,19 @@ describe('result views', () => {
     expect(csv).toContain('Xã,Phần trong vùng (%),Số đối tượng');
     expect(csv).toContain('Xã A,40.5,3');
   });
+
+  it('ordered classes keep their order in the bars and the table; one source line', async () => {
+    const slope: AnalysisResult = {
+      op: 'slope_aspect', summary: {}, geometries: [], attribution: 'FABDEM',
+      table: { columns: [{ key: 'cls', label: 'Lớp' }, { key: 'km2', label: 'Diện tích', unit: 'km²', numeric: true }],
+        rows: [{ cls: '0–3°', km2: 5 }, { cls: '3–8°', km2: 9 }, { cls: '>25°', km2: 1 }] },
+      chart: { kind: 'bar', label: 'Diện tích theo lớp — Cấp độ dốc', categoryKey: 'cls', valueKey: 'km2', keepOrder: true },
+    };
+    render(<AnalysisResultCardView result={slope} elevation={elevation} onRow={() => {}} onClear={() => {}} />);
+    expect(screen.getByRole('figure')).toHaveTextContent('Cao nhất: 3–8°');
+    await userEvent.click(screen.getByRole('tab', { name: 'Bảng' }));
+    const rows = within(screen.getByRole('table', { name: 'Diện tích theo lớp — Cấp độ dốc' })).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.textContent?.split(' ')[0])).toEqual(['0–3°5', '3–8°9', '>25°1']);
+    expect(screen.getAllByText(/^Nguồn:/)).toHaveLength(1);
+  });
 });

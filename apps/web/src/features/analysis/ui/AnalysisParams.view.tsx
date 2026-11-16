@@ -4,10 +4,10 @@ import { Message } from '../../../shared/ui/Message';
 import { Checkbox } from '../../../shared/ui/shadcn/checkbox';
 import { Input } from '../../../shared/ui/shadcn/input';
 import { Label } from '../../../shared/ui/shadcn/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/ui/shadcn/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../shared/ui/shadcn/select';
 import type { RoiTool } from '../../roi/model/toolAvailability';
 import type { LayerVersion } from '../api/analysis.api';
-import { refKey, type LayerOption } from '../model/layerOptions';
+import { rasterKey, refKey, type LayerOption, type RasterOption } from '../model/layerOptions';
 import {
   ANALYSIS_TOOL_LABELS, ENRICH_COLUMNS, paramsProblem, parseDistances,
   type AdminMeasure, type AnalysisParams, type DensityMeasure,
@@ -27,6 +27,8 @@ const HINT: Record<RoiTool, string> = {
   nearest_facility: 'Điểm sơ tán hoặc đối tượng gần nhất, kèm khoảng cách và hướng.',
   rings: 'Các vòng cách vùng phân tích theo khoảng cách, đếm và đo đối tượng trong từng vòng.',
   distance: 'Khoảng cách theo đường chim bay từ vùng phân tích tới một điểm hoặc đối tượng chọn trên bản đồ.',
+  raster_stats: 'Giá trị của một raster trong vùng, hoặc mật độ: diện tích và tỉ lệ theo lớp hay trên/dưới một ngưỡng.',
+  slope_aspect: 'Diện tích theo cấp độ dốc và tỉ lệ tám hướng dốc trong vùng, tính từ mô hình độ cao.',
 };
 
 const ADMIN_MEASURES: { key: AdminMeasure; label: string }[] = [
@@ -56,6 +58,8 @@ export interface AnalysisParamsViewProps {
   versions?: LayerVersion[] | null;
   picking?: boolean;
   onPick?: () => void;
+  /** Thống kê raster's choices: terrain rasters and the reader's own. */
+  rasters?: RasterOption[];
   onParams: (patch: Partial<AnalysisParams>) => void;
   onRun: () => void;
   onCancel: () => void;
@@ -119,7 +123,7 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
   );
 }
 
-function ToolForm({ tool, params: p, layers, versions, picking, onPick, onParams }: AnalysisParamsViewProps) {
+function ToolForm({ tool, params: p, layers, versions, picking, onPick, onParams, rasters = [] }: AnalysisParamsViewProps) {
   const chosen = [...layers.official, ...layers.personal].find((o) => o.value === refKey(p.layer));
   const fieldChoice = chosen && chosen.numericFields.length > 0 && (
     <Choice
@@ -233,6 +237,20 @@ function ToolForm({ tool, params: p, layers, versions, picking, onPick, onParams
           <LayerChecklistView legend="Lớp cần đếm" options={layers} value={p.ringLayers} onChange={(ringLayers) => onParams({ ringLayers })} />
         </>
       );
+    case 'slope_aspect':
+      return null;
+    case 'raster_stats':
+      return (
+        <>
+          <RasterSelect options={rasters} value={p.raster} onChange={(raster) => onParams({ raster })} />
+          <Choice
+            label="Chế độ" value={p.rasterMode}
+            options={[{ key: 'values', label: 'Giá trị' }, { key: 'classes', label: 'Mật độ theo lớp' }, { key: 'threshold', label: 'Mật độ theo ngưỡng' }]}
+            onChange={(rasterMode) => onParams({ rasterMode })}
+          />
+          {p.rasterMode === 'threshold' && <ThresholdField op={p.thresholdOp} text={p.thresholdText} onParams={onParams} />}
+        </>
+      );
     case 'distance':
       return (
         <div className="flex flex-col gap-1.5">
@@ -283,6 +301,52 @@ function DistancesField({ value, onChange }: { value: string; onChange: (v: stri
         />
       </Field>
       {'error' in parsed && <p id={`${id}-err`} className="m-0 text-label text-alert">{parsed.error}</p>}
+    </div>
+  );
+}
+
+function RasterSelect({ options, value, onChange }: { options: RasterOption[]; value: AnalysisParams['raster']; onChange: (r: AnalysisParams['raster']) => void }) {
+  const id = useId();
+  const groups = [
+    { key: 'terrain', label: 'Địa hình', items: options.filter((o) => o.group === 'terrain') },
+    { key: 'personal', label: 'Bản của tôi', items: options.filter((o) => o.group === 'personal') },
+  ].filter((g) => g.items.length > 0);
+  return (
+    <Field label="Raster" htmlFor={id}>
+      <Select value={rasterKey(value)} onValueChange={(v) => { const o = options.find((x) => x.value === v); if (o && !o.disabledReason) onChange(o.ref); }}>
+        <SelectTrigger id={id} className="w-48 min-w-0"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {groups.map((g) => (
+            <SelectGroup key={g.key}>
+              <SelectLabel>{g.label}</SelectLabel>
+              {g.items.map((o) => (
+                <SelectItem key={o.value} value={o.value} disabled={Boolean(o.disabledReason)}>
+                  {o.label}{o.disabledReason ? ` — ${o.disabledReason}` : ''}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+function ThresholdField({ op, text, onParams }: { op: 'gte' | 'lte'; text: string; onParams: (p: Partial<AnalysisParams>) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Label htmlFor={id} className="font-normal">Ngưỡng</Label>
+      <div className="flex items-center gap-1.5">
+        <Select value={op} onValueChange={(v) => onParams({ thresholdOp: v as 'gte' | 'lte' })}>
+          <SelectTrigger aria-label="So sánh" className="w-16"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="gte">≥</SelectItem>
+            <SelectItem value="lte">≤</SelectItem>
+          </SelectContent>
+        </Select>
+        <Input id={id} inputMode="decimal" className="w-24 font-num" value={text} onChange={(e) => onParams({ thresholdText: e.target.value })} />
+      </div>
     </div>
   );
 }

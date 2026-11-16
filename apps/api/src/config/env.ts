@@ -7,6 +7,8 @@ import { z } from 'zod';
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 /** Where the workspace file store lives when WORKSPACE_FILES_DIR is not set. */
 export const DEFAULT_WORKSPACE_FILES_DIR = path.join(REPO_ROOT, 'var', 'workspace-files');
+/** Where the terrain build stage writes dem.tif, slope.tif and aspect.tif when TERRAIN_DIR is not set. */
+export const DEFAULT_TERRAIN_DIR = path.join(REPO_ROOT, 'var', 'terrain');
 
 const EnvSchema = z.object({
   DATABASE_URL: z.string().url(),
@@ -37,6 +39,8 @@ const EnvSchema = z.object({
     .optional()
     .refine((v) => !v || path.isAbsolute(v), 'WORKSPACE_FILES_DIR must be an absolute path'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** The terrain COGs (atlas-data stage `terrain`). Absolute; read on every call like WORKSPACE_FILES_DIR. */
+  TERRAIN_DIR: z.string().optional().refine((v) => !v || path.isAbsolute(v), 'TERRAIN_DIR must be an absolute path'),
 });
 
 const OptionalUrl = z.string().url().optional().or(z.literal('').transform(() => undefined));
@@ -88,4 +92,9 @@ export const config: AppConfig = EnvSchema.parse(process.env);
  */
 export function workspaceFilesDir(): string {
   return EnvSchema.shape.WORKSPACE_FILES_DIR.parse(process.env.WORKSPACE_FILES_DIR) || DEFAULT_WORKSPACE_FILES_DIR;
+}
+
+/** The terrain COGs' folder, read on every call so tests can point it at fixtures. */
+export function terrainDir(): string {
+  return EnvSchema.shape.TERRAIN_DIR.parse(process.env.TERRAIN_DIR) || DEFAULT_TERRAIN_DIR;
 }

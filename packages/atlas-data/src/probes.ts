@@ -1,6 +1,9 @@
 import type { Pool } from 'pg';
 import type { Probe, ProbeContext, ProbeResult } from './types';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import { geoserverEnv } from './geoserver';
+import { REPO_ROOT } from './paths';
 
 export const pass = (detail: string): ProbeResult => ({ ok: true, detail });
 export const fail = (detail: string): ProbeResult => ({ ok: false, detail });
@@ -120,5 +123,23 @@ export function probeContext(pool: Pool, env: NodeJS.ProcessEnv = process.env, f
         signal: AbortSignal.timeout(60_000),
       });
     },
+  };
+}
+
+/** Files under the repository root exist and each holds at least `minBytes` (a half-written file does not). */
+export function filesExist(label: string, files: string[], minBytes = 1_000_000): Probe {
+  return async () => {
+    const sizes: string[] = [];
+    for (const f of files) {
+      let size: number;
+      try {
+        size = statSync(join(REPO_ROOT, ...f.split('/'))).size;
+      } catch {
+        return fail(`${label}: ${f} is missing`);
+      }
+      if (size < minBytes) return fail(`${label}: ${f} is only ${size} bytes`);
+      sizes.push(`${f.split('/').pop()} ${Math.round(size / 1e6)} MB`);
+    }
+    return pass(`${label}: ${sizes.join(', ')}`);
   };
 }

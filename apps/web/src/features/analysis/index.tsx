@@ -87,7 +87,7 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   const panel = a.active ? (
     <AnalysisParamsView
       tool={a.active} roiLabel={roi.resolved?.label ?? null} params={a.params} status={a.status} error={a.error}
-      layers={layerOptions} versions={versionsFor} picking={pick.picking} onPick={pick.picking ? pick.cancel : pick.start}
+      layers={layerOptions} rasters={layerOptions.rasters} versions={versionsFor} picking={pick.picking} onPick={pick.picking ? pick.cancel : pick.start}
       onParams={a.setParams} onRun={() => void a.execute()} onCancel={a.cancel}
     />
   ) : a.result ? (

@@ -31,7 +31,9 @@ export const ANALYSIS_TOOLS: readonly AnalysisToolEntry[] = (
     ['rings', 'khoang-cach'],
     ['distance', 'khoang-cach'],
     ['zonal_elevation', 'dia-hinh'],
+    ['slope_aspect', 'dia-hinh'],
     ['elevation_profile', 'dia-hinh'],
+    ['raster_stats', 'raster'],
   ] as const
 ).map(([tool, group]) => ({ tool, group, label: ANALYSIS_TOOL_LABELS[tool] }));
 

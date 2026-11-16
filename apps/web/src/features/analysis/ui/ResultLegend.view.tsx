@@ -8,8 +8,8 @@ export function ResultLegendView({ legend }: { legend: AnalysisLegend }) {
     <section aria-label={`Chú giải: ${legend.label}`} className="flex flex-col gap-1 text-label text-ink">
       <span className="font-semibold text-ink-2">{legend.label}{legend.unit ? ` (${legend.unit})` : ''}</span>
       <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
-        {legend.classes.map((c) => (
-          <li key={c.tone} className="flex items-center gap-1.5">
+        {legend.classes.map((c, i) => (
+          <li key={i} className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className="inline-block size-3 rounded-sm border border-solid"

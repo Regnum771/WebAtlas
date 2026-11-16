@@ -117,3 +117,13 @@ describe('hardening', () => {
     expect(() => viewCount('dams')).not.toThrow();
   });
 });
+
+describe('filesExist', () => {
+  it('passes for files that exist and are large enough, and names a missing or short one', async () => {
+    const { filesExist } = await import('./probes');
+    const ctx = {} as never;
+    expect((await filesExist('repo', ['package.json'], 10)(ctx)).ok).toBe(true);
+    expect(await filesExist('t', ['var/terrain/nope.tif'])(ctx)).toEqual({ ok: false, detail: 't: var/terrain/nope.tif is missing' });
+    expect((await filesExist('t', ['package.json'], 10_000_000)(ctx)).detail).toMatch(/is only \d+ bytes/);
+  });
+});

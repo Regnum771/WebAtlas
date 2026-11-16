@@ -2,13 +2,15 @@ import type { ZodTypeAny } from 'zod';
 import type { AnalysisOp, AnalysisResult } from '@webatlas/shared';
 import type { Queryable } from '../../assistant/tools/data/helpers';
 import type { AnalysisContext } from '../layerSource';
-import { AdminSummaryInput, BufferInput, DensityInput, DistanceInput, EnrichInput, NearestFacilityInput, RingsInput, VersionChangesInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
+import { AdminSummaryInput, BufferInput, DensityInput, DistanceInput, EnrichInput, NearestFacilityInput, RasterStatsInput, RingsInput, SlopeAspectInput, VersionChangesInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
 import { adminSummaryOp } from './adminSummary';
 import { ringsOp } from './rings';
 import { densityOp } from './density';
 import { enrichOp } from './enrich';
 import { versionChangesOp } from './versionChanges';
 import { distanceOp, nearestFacilityOp } from './facilityDistance';
+import { rasterStatsOp } from './rasterStats';
+import { slopeAspectOp } from './slopeAspect';
 import { bufferOp } from './buffer';
 import { elevationProfileOp } from './elevationProfile';
 import { nearestOp } from './nearest';
@@ -38,4 +40,6 @@ export const OPS: Partial<Record<AnalysisOp, OpDef>> = {
   version_changes: { schema: VersionChangesInput, run: versionChangesOp, timeoutMs: 10_000 },
   nearest_facility: { schema: NearestFacilityInput, run: nearestFacilityOp },
   distance: { schema: DistanceInput, run: distanceOp },
+  raster_stats: { schema: RasterStatsInput, run: rasterStatsOp, timeoutMs: 15_000 },
+  slope_aspect: { schema: SlopeAspectInput, run: slopeAspectOp, timeoutMs: 15_000 },
 };

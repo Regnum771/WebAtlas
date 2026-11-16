@@ -16,7 +16,8 @@ describe('analysis registry', () => {
     expect(menuGroups().map((g) => [g.label, g.tools.map((t) => t.label)])).toEqual([
       ['Trong vùng', ['Chọn trong vùng', 'Thống kê theo đơn vị hành chính', 'Mật độ', 'Gắn thuộc tính', 'Thay đổi giữa hai phiên bản']],
       ['Khoảng cách', ['Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách']],
-      ['Địa hình và dòng chảy', ['Thống kê độ cao', 'Trắc diện độ cao']],
+      ['Địa hình và dòng chảy', ['Thống kê độ cao', 'Độ dốc và hướng dốc', 'Trắc diện độ cao']],
+      ['Raster', ['Thống kê raster']],
     ]);
   });
 });

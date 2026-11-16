@@ -8,6 +8,7 @@ import type { ResultGeometry } from './map-commands.js';
 export const ANALYSIS_OPS = [
   'buffer', 'select_within', 'nearest', 'elevation_profile', 'zonal_elevation',
   'admin_summary', 'density', 'enrich', 'version_changes', 'nearest_facility', 'rings', 'distance',
+  'raster_stats', 'slope_aspect',
 ] as const;
 export type AnalysisOp = (typeof ANALYSIS_OPS)[number];
 
@@ -15,6 +16,11 @@ export type AnalysisOp = (typeof ANALYSIS_OPS)[number];
 export type LayerRef =
   | { kind: 'official'; layerKey: EditableLayerKey }
   | { kind: 'personal'; mapId: string; layerId: string };
+
+/** A raster an analysis reads: a single-band raster of a personal map, or a terrain raster. */
+export type RasterRef =
+  | { kind: 'personal'; mapId: string; layerId: string }
+  | { kind: 'terrain'; name: 'dem' | 'slope' | 'aspect' };
 
 /** A sequential class, 0 lightest to 4 darkest, for choropleth results. */
 export type Tone = 0 | 1 | 2 | 3 | 4;
@@ -27,7 +33,11 @@ export interface AnalysisTable {
 }
 
 /** One bar series drawn from the result's table: a category column and a value column. */
-export interface AnalysisChart { kind: 'bar'; label: string; unit?: string; categoryKey: string; valueKey: string }
+export interface AnalysisChart {
+  kind: 'bar'; label: string; unit?: string; categoryKey: string; valueKey: string;
+  /** Ordered categories (classes, a histogram): draw them in table order, not largest first. */
+  keepOrder?: boolean;
+}
 
 export interface AnalysisLegend { label: string; unit?: string; classes: { tone: Tone; min: number; max: number }[] }
 

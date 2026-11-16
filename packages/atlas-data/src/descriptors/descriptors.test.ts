@@ -23,7 +23,7 @@ describe('registered datasets', () => {
   it('cover every runbook step (spec FR-2)', () => {
     expect(ALL_DATASETS.map((d) => d.id)).toEqual([
       'demo', 'admin_boundaries', 'dams', 'stations', 'flood_zones', 'drought_points', 'saltwater_intrusion',
-      'flood_generation', 'lakes', 'rivers', 'basemap', 'reference_entities', 'dem', 'contours',
+      'flood_generation', 'lakes', 'rivers', 'basemap', 'reference_entities', 'dem', 'contours', 'terrain',
     ]);
   });
 
@@ -33,6 +33,7 @@ describe('registered datasets', () => {
     }
     expect(byId('reference_entities').dependsOn).toEqual(['basemap']);
     expect(byId('contours').dependsOn).toEqual(['dem']);
+    expect(byId('terrain').dependsOn).toEqual(['dem']);
   });
 
   it('no thematic dataset is a run stage any more: each is one load-geojson and its publishes', () => {

@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { SquareDashed, Sigma, TrendingUp, LocateFixed, Landmark, Hexagon, Tags, History, House, Target, MoveHorizontal } from 'lucide-react';
+import { SquareDashed, Sigma, TrendingUp, LocateFixed, Landmark, Hexagon, Tags, History, House, Target, MoveHorizontal, Mountain, Grid3x3 } from 'lucide-react';
 import { Button } from '../../../shared/ui/Button';
 import { ToolSection } from '../../../shared/ui/ToolSection';
 import type { Availability, RoiTool } from '../../roi/model/toolAvailability';
@@ -17,6 +17,8 @@ const ICONS: Record<RoiTool, ReactNode> = {
   nearest_facility: <House size={16} aria-hidden="true" />,
   rings: <Target size={16} aria-hidden="true" />,
   distance: <MoveHorizontal size={16} aria-hidden="true" />,
+  raster_stats: <Grid3x3 size={16} aria-hidden="true" />,
+  slope_aspect: <Mountain size={16} aria-hidden="true" />,
 };
 
 const NO_REGION = 'Vẽ hoặc chọn một vùng trước.';

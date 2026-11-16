@@ -76,7 +76,8 @@ export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onC
       {/* A tool that lists features and found none says so; a tool with no list (rows absent) says nothing. */}
       {result.rows && result.rows.length === 0 && <Message title="Không tìm thấy đối tượng nào trong vùng này." />}
       {result.truncated && <p className="m-0 text-label text-ink-2">Chỉ hiển thị một phần kết quả trên bản đồ.</p>}
-      {result.attribution && !result.profile && <p className="m-0 text-label text-ink-2">Nguồn: {result.attribution}</p>}
+      {/* A chart frame shows its own source line. */}
+      {result.attribution && !result.profile && !result.chart && <p className="m-0 text-label text-ink-2">Nguồn: {result.attribution}</p>}
     </section>
   );
 }

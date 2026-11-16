@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { DICTIONARY, EDITABLE_LAYER_KEYS, type EditableLayerKey, type LayerRef } from '@webatlas/shared';
+import { DICTIONARY, EDITABLE_LAYER_KEYS, type EditableLayerKey, type LayerRef, type RasterRef } from '@webatlas/shared';
 import { useSession } from '../../../entities/session/model/session.store';
 import * as ws from '../../my-maps/api/workspace.api';
 import type { MapDetail } from '../../my-maps/api/workspace.api';
@@ -77,11 +77,34 @@ export function personalOptions(maps: MapDetail[]): LayerOption[] {
   return out;
 }
 
+/** One raster Thống kê raster can read. */
+export interface RasterOption { value: string; ref: RasterRef; label: string; group: 'terrain' | 'personal'; disabledReason?: string }
+
+export const rasterKey = (ref: RasterRef): string =>
+  ref.kind === 'terrain' ? `t:${ref.name}` : `p:${ref.mapId}:${ref.layerId}`;
+
+/** The terrain rasters (atlas-data stage `terrain`), always listed; the API says when one is not built. */
+export const TERRAIN_OPTIONS: RasterOption[] = ([
+  ['dem', 'Độ cao (DEM)'], ['slope', 'Độ dốc'], ['aspect', 'Hướng dốc'],
+] as const).map(([name, label]) => ({ value: `t:${name}`, ref: { kind: 'terrain', name }, label, group: 'terrain' }));
+
+/** The raster layers of the reader's maps: one band can be analysed; images of several bands cannot yet. */
+export function personalRasterOptions(maps: MapDetail[]): RasterOption[] {
+  return maps.flatMap((m) => m.layers.filter((l) => l.kind === 'raster').map((l): RasterOption => {
+    const ref: RasterRef = { kind: 'personal', mapId: m.id, layerId: l.id };
+    const bands = Number((l.raster as { bands?: number } | null)?.bands ?? 1);
+    return {
+      value: rasterKey(ref), ref, label: `${m.title} › ${l.title}`, group: 'personal',
+      ...(bands !== 1 ? { disabledReason: 'Ảnh nhiều kênh — chưa thống kê được' } : {}),
+    };
+  }));
+}
+
 /**
  * The layer options for the analysis forms. The personal group comes from the same queries as
  * Bản của tôi (keys.maps, keys.map), so it follows its changes; signed out, there is none.
  */
-export function useLayerOptions(): { official: LayerOption[]; personal: LayerOption[]; loading: boolean } {
+export function useLayerOptions(): { official: LayerOption[]; personal: LayerOption[]; rasters: RasterOption[]; loading: boolean } {
   const signedIn = useSession().status === 'authenticated';
   const lists = useQuery({ queryKey: keys.maps, queryFn: ws.listMaps, enabled: signedIn });
   const ids = signedIn && lists.data ? [...lists.data.mine, ...lists.data.sharedWithMe].map((m) => m.id) : [];
@@ -92,6 +115,7 @@ export function useLayerOptions(): { official: LayerOption[]; personal: LayerOpt
   return {
     official: officialOptions(),
     personal: signedIn ? personalOptions(maps) : [],
+    rasters: [...TERRAIN_OPTIONS, ...(signedIn ? personalRasterOptions(maps) : [])],
     loading: signedIn && (lists.isLoading || details.some((d) => d.isLoading)),
   };
 }
