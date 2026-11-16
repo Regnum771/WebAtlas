@@ -59,8 +59,8 @@ const rgba = (hex: string, a: number) =>
 /** One style per tone, built once: a choropleth can draw 2,000 cells. */
 const TONE_STYLES = TONE_HEX.map((hex, tone) => new Style({
   fill: new Fill({ color: rgba(hex, 0.55) }),
-  // The lightest tone's own hue is near the map's; its outline takes the next step so the cell shows.
-  stroke: new Stroke({ color: TONE_HEX[Math.max(tone, 1)], width: 1 }),
+  // An empty cell (tone 0) keeps a faint outline so the grid reads without shouting over the data.
+  stroke: new Stroke({ color: tone === 0 ? rgba(TONE_HEX[1], 0.35) : TONE_HEX[tone], width: 1 }),
 }));
 
 /** A choropleth cell or unit: filled by its tone, with no label (the legend and the table carry the values). */

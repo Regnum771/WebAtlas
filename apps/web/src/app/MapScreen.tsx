@@ -99,6 +99,17 @@ export default function MapScreen() {
   const analysisResult = analysis.result?.result ?? null;
   useEffect(() => { if (analysisResult) openDock('analysis'); }, [analysisResult]);
 
+  // Below 1100 px the dock is a drawer over the map, and a tool menu beside it would be pushed off
+  // the stage: there the two take turns. Whichever opened last stays; the other closes.
+  const lastNarrow = useRef({ dock, tool });
+  useEffect(() => {
+    const prev = lastNarrow.current;
+    lastNarrow.current = { dock, tool };
+    if (dockAsColumn || dock === null || tool === null) return;
+    if (prev.dock === null && dock !== null) closeTool();
+    else if (prev.tool !== tool) closeDock();
+  }, [dock, tool, dockAsColumn]);
+
   useEffect(() => { void primeAdminUnits(); }, []);
 
   // The assistant costs API tokens per message, so it is authenticated-only;

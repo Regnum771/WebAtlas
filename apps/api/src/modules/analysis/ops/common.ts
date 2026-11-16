@@ -48,25 +48,46 @@ export function numericPropSql(alias: string, param: string): string {
                THEN (${alias}.props->>${param})::numeric END`;
 }
 
+/** Three significant figures: densities per km² are small, and two decimals would flatten them. */
+export function roundSig(n: number, digits = 3): number {
+  if (n === 0 || !Number.isFinite(n)) return n;
+  return Number(n.toPrecision(digits));
+}
+
 /**
  * Sequential classes for a choropleth: zero is its own lightest tone (0), and the non-zero values
- * fall into four quantile classes (1–4). Returns the tone of a value and the legend's classes.
+ * fall into up to four classes (1–4). With four or fewer distinct values each value is a class
+ * of its own (spread over the tones); otherwise the breaks are quartiles of the distinct values,
+ * so no two classes share a range. Returns the tone of a value and the legend's classes.
  */
 export function toneClasses(values: number[], label: string, unit?: string): { toneOf: (v: number) => Tone; legend: AnalysisLegend } {
-  const nonZero = values.filter((v) => v > 0).sort((a, b) => a - b);
-  const q = (p: number) => nonZero[Math.min(nonZero.length - 1, Math.floor(p * nonZero.length))];
-  const breaks = nonZero.length === 0 ? [] : [q(0.25), q(0.5), q(0.75)];
-  const toneOf = (v: number): Tone => {
-    if (v <= 0 || nonZero.length === 0) return 0;
-    if (v <= breaks[0]) return 1;
-    if (v <= breaks[1]) return 2;
-    if (v <= breaks[2]) return 3;
-    return 4;
-  };
+  const distinct = [...new Set(values.filter((v) => v > 0).map((v) => roundSig(v)))].sort((a, b) => a - b);
   const classes: AnalysisLegend['classes'] = [{ tone: 0, min: 0, max: 0 }];
-  if (nonZero.length > 0) {
-    const edges = [nonZero[0], ...breaks, nonZero[nonZero.length - 1]];
-    for (let t = 1; t <= 4; t++) classes.push({ tone: t as Tone, min: round2(edges[t - 1]), max: round2(edges[t]) });
+  let toneOf: (v: number) => Tone;
+  if (distinct.length <= 4) {
+    const n = distinct.length;
+    const toneAt = (i: number) => (n === 1 ? 4 : 1 + Math.round((i * 3) / (n - 1))) as Tone;
+    distinct.forEach((v, i) => classes.push({ tone: toneAt(i), min: v, max: v }));
+    toneOf = (v) => {
+      if (v <= 0) return 0;
+      const i = distinct.findIndex((d) => d >= roundSig(v));
+      return toneAt(i === -1 ? n - 1 : i);
+    };
+  } else {
+    const q = (p: number) => distinct[Math.min(distinct.length - 1, Math.floor(p * distinct.length))];
+    const breaks = [q(0.25), q(0.5), q(0.75)];
+    const edges = [distinct[0], ...breaks, distinct[distinct.length - 1]];
+    for (let t = 1; t <= 4; t++) {
+      classes.push({ tone: t as Tone, min: t === 1 ? edges[0] : edges[t - 1], max: edges[t] });
+    }
+    toneOf = (v) => {
+      if (v <= 0) return 0;
+      const r = roundSig(v);
+      if (r <= breaks[0]) return 1;
+      if (r <= breaks[1]) return 2;
+      if (r <= breaks[2]) return 3;
+      return 4;
+    };
   }
   return { toneOf, legend: { label, ...(unit ? { unit } : {}), classes } };
 }

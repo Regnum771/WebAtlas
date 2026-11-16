@@ -8,7 +8,7 @@ const esc = (v: unknown): string => {
 /** UTF-8 BOM first so Excel reads Vietnamese correctly; CRLF for the same reason. */
 export function resultToCsv(r: AnalysisResult): string {
   const lines = ['﻿Mục,Giá trị', ...Object.entries(r.summary).map(([k, v]) => `${esc(k)},${esc(v)}`)];
-  if (r.table && r.table.rows.length > 0) {
+  if (r.table) {
     // The full table, headers with their units, in place of the capped row list.
     const cols = r.table.columns;
     lines.push('', cols.map((c) => esc(c.unit ? `${c.label} (${c.unit})` : c.label)).join(','));

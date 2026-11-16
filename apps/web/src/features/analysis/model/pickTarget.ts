@@ -5,6 +5,7 @@ import { toLonLat } from 'ol/proj';
 import { EDITABLE_LAYER_KEYS, type EditableLayerKey } from '@webatlas/shared';
 import { useMapContext } from '../../../app/providers/MapProvider';
 import { claimDrawing, releaseDrawing } from '../../map/model/drawingState';
+import { foldContentsFor, releaseContentsFold } from '../../shell/model/shell.store';
 import { OVERLAY_LAYER_IDS, isPersonalLayer } from '../../map/model/overlayLayers';
 import { personalFeatureAt } from '../../my-maps/model/personalLayers';
 import type { DistanceTarget } from './tools';
@@ -52,6 +53,13 @@ export function usePickTarget(onPick: (t: DistanceTarget) => void): { picking: b
 
   const cancel = useCallback(() => setPicking(false), []);
   const start = useCallback(() => setPicking(true), []);
+
+  // Below 1100 px Mục lục and the menu leave too little map to click on, as for drawing (F3).
+  useEffect(() => {
+    if (!picking || window.matchMedia?.('(max-width: 1099.98px)').matches !== true) return;
+    foldContentsFor('drawing');
+    return () => releaseContentsFold('drawing');
+  }, [picking]);
 
   useEffect(() => {
     if (!picking || !map) return;

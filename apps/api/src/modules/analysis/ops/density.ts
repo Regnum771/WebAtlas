@@ -5,7 +5,7 @@ import type { Queryable } from '../../assistant/tools/data/helpers';
 import { resolveRoi } from '../../roi/resolve';
 import { layerSource, type AnalysisContext } from '../layerSource';
 import type { DensityInput } from '../schemas';
-import { layerDims, numericPropSql, requireAreaWithin, requireNumericField, round2, toneClasses } from './common';
+import { layerDims, numericPropSql, requireAreaWithin, requireNumericField, round2, roundSig, toneClasses } from './common';
 
 const TOOL = 'Mật độ';
 export const MAX_CELLS = 2000;
@@ -99,7 +99,7 @@ export async function densityOp(db: Queryable, input: DensityInput, ctx: Analysi
 
   const ranked = rows.map((r, i) => ({ r, d: values[i] })).filter((x) => x.d > 0).sort((a, b) => b.d - a.d);
   const cellGeoms: ResultGeometry[] = rows.map((r, i) => ({
-    geometry: r.geometry, role: 'result', tone: toneOf(values[i]), label: `${cellName(r)}: ${round2(values[i])} ${unit}`,
+    geometry: r.geometry, role: 'result', tone: toneOf(values[i]), label: `${cellName(r)}: ${roundSig(values[i])} ${unit}`,
   }));
   const capped = capResultItems([{ geometry: resolved.display, role: 'input', label: resolved.label }, ...cellGeoms]);
   return {
@@ -109,8 +109,8 @@ export async function densityOp(db: Queryable, input: DensityInput, ctx: Analysi
       'Ô': input.cells === 'ward' ? 'Xã' : `${input.cells === 'hex' ? 'Lục giác' : 'Ô vuông'} ${input.sizeKm} km`,
       'Số ô': rows.length,
       'Ô có đối tượng': ranked.length,
-      [`Cao nhất (${unit})`]: round2(ranked[0]?.d ?? 0),
-      [`Trung bình cả vùng (${unit})`]: round2(
+      [`Cao nhất (${unit})`]: roundSig(ranked[0]?.d ?? 0),
+      [`Trung bình cả vùng (${unit})`]: roundSig(
         input.measure === 'area'
           ? (rows.reduce((a, r) => a + (r.v ?? 0), 0) / regionKm2) * 100
           : rows.reduce((a, r) => a + (r.v ?? 0), 0) / regionKm2
@@ -122,7 +122,7 @@ export async function densityOp(db: Queryable, input: DensityInput, ctx: Analysi
         { key: 'km2', label: 'Diện tích ô', unit: 'km²', numeric: true },
         { key: 'value', label, unit, numeric: true },
       ],
-      rows: ranked.slice(0, TOP_ROWS).map(({ r, d }) => ({ cell: cellName(r), km2: round2(r.km2), value: round2(d) })),
+      rows: ranked.slice(0, TOP_ROWS).map(({ r, d }) => ({ cell: cellName(r), km2: round2(r.km2), value: roundSig(d) })),
     },
     legend,
     geometries: capped.items,
