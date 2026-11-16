@@ -93,3 +93,12 @@ export const AdminSummaryInput = z.object({
   field: z.string().min(1).max(100).optional(),
 });
 export type AdminSummaryInput = z.infer<typeof AdminSummaryInput>;
+
+export const RingsInput = z.object({
+  roi: RoiSchema,
+  distancesKm: z.array(z.number().gt(0, 'Khoảng cách phải lớn hơn 0').max(50, 'Mỗi vòng tối đa 50 km'))
+    .min(2, 'Cần từ 2 đến 5 vòng').max(5, 'Cần từ 2 đến 5 vòng')
+    .refine((d) => d.every((v, i) => i === 0 || v > d[i - 1]), 'Các khoảng cách phải tăng dần'),
+  layers: z.array(LayerRefSchema).min(1).max(5),
+});
+export type RingsInput = z.infer<typeof RingsInput>;

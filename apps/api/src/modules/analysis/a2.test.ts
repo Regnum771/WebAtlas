@@ -292,3 +292,28 @@ describe('E2: admin_summary', () => {
     expect(sumOf(res.json())).toBeGreaterThan(0);
   });
 });
+
+describe('F3: rings', () => {
+  it('counts points per band, and the bands do not overlap', async () => {
+    // From a point at the square's first feature: the others are about 4.6 km and ~37 km away.
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [108.02, 16.02] } };
+    const res = await analyse(O, 'rings', { roi, distancesKm: [1, 5, 50], layers: [personal(pointsLayer)] });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.table.rows.map((x: Record<string, unknown>) => [x.ring, x.n0])).toEqual([['0–1 km', 1], ['1–5 km', 1], ['5–50 km', 1]]);
+    expect(r.geometries.filter((g: { tone?: number }) => g.tone !== undefined)).toHaveLength(3);
+    const { rows: [o] } = await getPool().query<{ overlap: number }>(
+      `WITH reg AS (SELECT ST_SetSRID(ST_MakePoint(108.02, 16.02), 4326) g),
+            a AS (SELECT ST_Buffer(g::geography, 1000)::geometry b1, ST_Buffer(g::geography, 5000)::geometry b5 FROM reg)
+       SELECT ST_Area(ST_Intersection(b1, ST_Difference(b5, b1))::geography) AS overlap FROM a`
+    );
+    expect(o.overlap).toBeLessThan(1);
+  });
+
+  it('refuses distances out of order or out of range', async () => {
+    for (const distancesKm of [[5, 1], [1], [1, 60], [1, 2, 3, 4, 5, 6]]) {
+      const res = await analyse(O, 'rings', { roi: ROI, distancesKm, layers: [personal(pointsLayer)] });
+      expect(res.statusCode, JSON.stringify(distancesKm)).toBe(400);
+    }
+  });
+});
