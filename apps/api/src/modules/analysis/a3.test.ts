@@ -141,3 +141,31 @@ describe('raster_stats', () => {
     }
   });
 });
+
+describe('slope_aspect', () => {
+  it('grades the slope, and every sloping pixel facing east counts as Đông', async () => {
+    const before = process.env.TERRAIN_DIR;
+    const dir = mkdtempSync(path.join(tmpdir(), 'a3-slope-'));
+    copyFileSync(fixture('slope-4326.tif'), path.join(dir, 'slope.tif'));
+    copyFileSync(fixture('aspect-4326.tif'), path.join(dir, 'aspect.tif'));
+    process.env.TERRAIN_DIR = dir;
+    try {
+      const res = await analyse('anon', 'slope_aspect', { roi: ROI });
+      expect(res.statusCode, res.body).toBe(200);
+      const r = res.json();
+      // Slope = column / 10; the region spans columns 36–216 (3.6°–21.6°).
+      const share = Object.fromEntries(r.table.rows.map((x: { cls: string; share: number }) => [x.cls, x.share]));
+      expect(share['0–3°']).toBe(0);
+      expect(share['3–8°']).toBeCloseTo((44 / 180) * 100, 0);
+      expect(share['8–15°']).toBeCloseTo((70 / 180) * 100, 0);
+      expect(share['>25°']).toBe(0);
+      expect(r.summary['Độ dốc trung bình (°)']).toBeCloseTo(12.6, 0);
+      expect(r.summary['Hướng Đông (%)']).toBeCloseTo(100, 0);
+      expect(r.summary['Bằng phẳng, dốc dưới 1° (%)']).toBe(0);
+      expect(r.legend.classes).toHaveLength(6);
+    } finally {
+      if (before === undefined) delete process.env.TERRAIN_DIR; else process.env.TERRAIN_DIR = before;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
