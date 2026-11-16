@@ -147,3 +147,20 @@ export const DistanceInput = z.object({
   ]),
 });
 export type DistanceInput = z.infer<typeof DistanceInput>;
+
+export const RasterRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('personal'), mapId: z.string().uuid(), layerId: z.string().uuid() }),
+  z.object({ kind: z.literal('terrain'), name: z.enum(['dem', 'slope', 'aspect']) }),
+]);
+export const RasterStatsInput = z
+  .object({
+    roi: RoiSchema,
+    raster: RasterRefSchema,
+    mode: z.enum(['values', 'classes', 'threshold']),
+    threshold: z.object({ op: z.enum(['gte', 'lte']), value: z.number().finite() }).optional(),
+  })
+  .refine((v) => v.mode !== 'threshold' || v.threshold !== undefined, 'Chế độ theo ngưỡng cần một ngưỡng');
+export type RasterStatsInput = z.infer<typeof RasterStatsInput>;
+
+export const SlopeAspectInput = z.object({ roi: RoiSchema });
+export type SlopeAspectInput = z.infer<typeof SlopeAspectInput>;
