@@ -21,6 +21,8 @@ const INITIAL: ShellState = { dock: null, dockTab: 'overview', contentsCollapsed
 let state: ShellState = INITIAL;
 /** The panel's state before the dock opened, restored when it closes (the dock folds the panel once). */
 let contentsBeforeDock: boolean | null = null;
+/** The panel's state before a drawing folded it (below 1100 px), restored when the drawing ends. */
+let contentsBeforeDrawing: boolean | null = null;
 const listeners = new Set<() => void>();
 
 function publish(patch: Partial<ShellState>) {
@@ -42,6 +44,12 @@ function setDock(dock: DockView | null, patch: Partial<ShellState> = {}) {
   } else if (dock === null && state.dock !== null) {
     const restore = contentsBeforeDock;
     contentsBeforeDock = null;
+    if (restore !== null && contentsBeforeDrawing !== null) {
+      // A drawing still holds the panel folded: it restores the dock's saved state when it ends.
+      contentsBeforeDrawing = restore;
+      publish({ ...patch, dock });
+      return;
+    }
     publish({ ...patch, dock, ...(restore !== null ? { contentsCollapsed: restore } : {}) });
   } else {
     publish({ ...patch, dock });
@@ -65,9 +73,32 @@ export function toggleForecastDock(): void { setDock(state.dock === 'forecast' ?
 export function closeDock(): void { setDock(null); }
 export function setDockTab(tab: DockTab): void { publish({ dockTab: tab }); }
 export function toggleContents(): void {
-  // A choice made while the dock is open is the reader's: closing the dock keeps it.
+  // A choice made while the dock is open, or while drawing, is the reader's: neither undoes it.
   contentsBeforeDock = null;
+  contentsBeforeDrawing = null;
   publish({ contentsCollapsed: !state.contentsCollapsed });
+}
+
+/**
+ * Drawing a region below 1100 px folds the contents panel so the map is free to draw on, once;
+ * releasing gives the panel back the state it had. The dock folds the panel the same way, and the
+ * two never undo each other: whichever lets go first hands its saved state to the other, so the
+ * panel opens again only when both are done. The reader toggling the panel in between wins.
+ */
+export function foldContentsFor(_reason: 'drawing'): void {
+  if (contentsBeforeDrawing !== null) return;
+  contentsBeforeDrawing = state.contentsCollapsed;
+  publish({ contentsCollapsed: true });
+}
+export function releaseContentsFold(_reason: 'drawing'): void {
+  const restore = contentsBeforeDrawing;
+  if (restore === null) return;
+  contentsBeforeDrawing = null;
+  if (state.dock !== null && contentsBeforeDock !== null) {
+    contentsBeforeDock = restore;
+    return;
+  }
+  publish({ contentsCollapsed: restore });
 }
 
 /** Opening one tool closes any other. */
@@ -76,4 +107,4 @@ export function toggleTool(id: ToolId): void { publish({ tool: state.tool === id
 export function closeTool(): void { publish({ tool: null }); }
 
 /** Tests only. */
-export function resetShell(): void { contentsBeforeDock = null; state = INITIAL; for (const l of listeners) l(); }
+export function resetShell(): void { contentsBeforeDock = null; contentsBeforeDrawing = null; state = INITIAL; for (const l of listeners) l(); }

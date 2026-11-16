@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -28,6 +28,7 @@ vi.mock('../../map/model/drawAids', async (orig) => ({
 import RoiDrawButtons, { RoiDrawButtonsView } from './RoiDrawButtons';
 import { getRoiState, resetRoiStore, setRoiResolver } from '../model/roi.store';
 import { claimDrawing, getDrawFeedback, resetDrawing } from '../../map/model/drawingState';
+import { getShell, resetShell } from '../../shell/model/shell.store';
 
 describe('RoiDrawButtonsView', () => {
   it('offers the four draw tools under the Vẽ vùng heading (D5)', () => {
@@ -114,5 +115,47 @@ describe('RoiDrawButtons container', () => {
     await act(async () => { h.onDones[0](geometry); });
     expect(resolver).toHaveBeenCalledWith({ source: 'drawn', geometry });
     expect(getRoiState().status).not.toBe('drawing');
+  });
+
+  describe('the contents panel while drawing', () => {
+    const setWidth = (narrow: boolean) => {
+      window.matchMedia = ((q: string) => ({
+        matches: q.includes('max-width') ? narrow : false, media: q,
+        addEventListener: () => {}, removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    };
+    const original = window.matchMedia;
+    beforeEach(() => { resetShell(); });
+    afterEach(() => { window.matchMedia = original; });
+
+    it('below 1100 px, folds while drawing and gives the panel back on cancel', async () => {
+      setWidth(true);
+      render(<RoiDrawButtons />);
+      const btn = screen.getByRole('button', { name: 'Vẽ hình chữ nhật' });
+      await userEvent.click(btn);
+      expect(getShell().contentsCollapsed).toBe(true);
+      await userEvent.click(btn);
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('gives the panel back when the drawing finishes, and when the menu unmounts', async () => {
+      setWidth(true);
+      setRoiResolver(vi.fn(async () => ({ display: { type: 'Point', coordinates: [108, 13] }, label: 'Điểm', analysis: { type: 'Point', coordinates: [108, 13] } }) as never));
+      const { unmount } = render(<RoiDrawButtons />);
+      await userEvent.click(screen.getByRole('button', { name: 'Chọn một điểm' }));
+      await act(async () => { h.onDones[0]({ type: 'Point', coordinates: [108, 13] }); });
+      expect(getShell().contentsCollapsed).toBe(false);
+      await userEvent.click(screen.getByRole('button', { name: 'Vẽ đường' }));
+      expect(getShell().contentsCollapsed).toBe(true);
+      unmount();
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('from 1100 px, leaves the panel alone', async () => {
+      setWidth(false);
+      render(<RoiDrawButtons />);
+      await userEvent.click(screen.getByRole('button', { name: 'Vẽ đa giác' }));
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
   });
 });
