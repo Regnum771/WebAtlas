@@ -8,7 +8,10 @@ import { foldForSearch } from '../../layers-panel/model/useLayersPanel';
 import { useSearch } from '../../search/model/useSearch';
 import { goToSearchHit } from '../../search/model/goToHit';
 import type { SearchHit } from '../../search/api/search.api';
-import { toggleAssistant } from '../../shell/model/shell.store';
+import { openTool, toggleAssistant } from '../../shell/model/shell.store';
+import { ANALYSIS_TOOLS } from '../../analysis/model/registry';
+import { requestAnalysisTool } from '../../analysis/model/request.store';
+import type { RoiTool } from '../../roi/model/toolAvailability';
 
 /** Layers listed for one query, at most. */
 const MAX_LAYERS = 8;
@@ -69,7 +72,8 @@ export function usePaletteShortcuts({ onPalette, onAssistant }: { onPalette: () 
   }, [onPalette, onAssistant]);
 }
 
-export type PaletteCommandId = 'all-off' | 'print' | 'assistant';
+/** A fixed command, or `analysis:<tool>`, which opens that analysis tool. */
+export type PaletteCommandId = 'all-off' | 'print' | 'assistant' | `analysis:${RoiTool}`;
 export interface PaletteCommand { id: PaletteCommandId; label: string; shortcut?: string }
 export interface PaletteLayer { id: string; name: string; visible: boolean }
 
@@ -99,6 +103,7 @@ export function useCommandPalette() {
     { id: 'all-off', label: 'Tắt hết lớp' },
     { id: 'print', label: 'In và xuất' },
     ...(signedIn ? [{ id: 'assistant' as const, label: 'Trợ lý', shortcut: '/' }] : []),
+    ...ANALYSIS_TOOLS.map((t) => ({ id: `analysis:${t.tool}` as const, label: `Phân tích: ${t.label}` })),
   ];
   const commands = allCommands.filter((c) => !q || foldForSearch(c.label).includes(q));
 
@@ -147,6 +152,10 @@ export function useCommandPalette() {
         for (const l of layersState) if (l.visible && LAYER_DISPLAY[l.id]) run({ kind: 'setLayerVisible', layerStateId: l.id, visible: false });
       } else if (id === 'print') navigate('/print');
       else if (id === 'assistant') toggleAssistant();
+      else if (id.startsWith('analysis:')) {
+        openTool('roi');
+        requestAnalysisTool(id.slice('analysis:'.length) as RoiTool);
+      }
     },
   };
 }

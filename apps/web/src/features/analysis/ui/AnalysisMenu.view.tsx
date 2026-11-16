@@ -48,6 +48,7 @@ export function AnalysisMenuView({ active, availability, hasRegion, onOpen }: An
                 <Button
                   size="sm" variant={active === tool ? 'solid' : 'outline'} className="w-full justify-start"
                   aria-pressed={active === tool} aria-disabled={a.enabled ? undefined : true} aria-describedby={reasonId}
+                  data-analysis-tool={tool}
                   onClick={() => onOpen(tool)}
                 >
                   {ICONS[tool]}{label}

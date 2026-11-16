@@ -9,7 +9,8 @@ vi.mock('../dictionary', async () => {
 vi.mock('../map/model/useMapCommands', () => ({ useMapCommands: () => vi.fn() }));
 
 import { useAnalysisTools } from './index';
-import { resetRoiStore, setRoi, setRoiResolver } from '../roi/model/roi.store';
+import { getRoiState, resetRoiStore, setRoi, setRoiResolver } from '../roi/model/roi.store';
+import { requestAnalysisTool, resetAnalysisRequest } from './model/request.store';
 
 const line: ResolvedRoi = {
   label: 'Sông Thu Bồn', kind: 'line', measure: { lengthKm: 212.4 },
@@ -37,5 +38,32 @@ describe('useAnalysisTools', () => {
     expect(screen.queryByText('Vẽ hoặc chọn một vùng trước.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Thống kê độ cao' })).toHaveAccessibleDescription('Cần một vùng — thêm bán kính');
     expect(screen.getByRole('button', { name: 'Gần nhất' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  describe('a tool asked for from the command palette', () => {
+    beforeEach(() => resetAnalysisRequest());
+
+    it('opens when the region suits it, and its button takes focus', async () => {
+      setRoiResolver(() => Promise.resolve(line));
+      render(<Harness />);
+      await act(async () => { await setRoi({ source: 'feature', layerKey: 'rivers', featureId: 'r1', whole: true }, { fit: false }); });
+      await act(async () => {
+        requestAnalysisTool('elevation_profile');
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      });
+      expect(screen.getByRole('region', { name: 'Trắc diện độ cao' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Trắc diện độ cao' })).toHaveFocus();
+    });
+
+    it('with no region it opens nothing, says why, and focuses the tool', async () => {
+      render(<Harness />);
+      await act(async () => {
+        requestAnalysisTool('nearest');
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      });
+      expect(screen.queryByRole('button', { name: 'Chạy' })).toBeNull();
+      expect(getRoiState().hint).toBe('Chưa có vùng phân tích');
+      expect(screen.getByRole('button', { name: 'Gần nhất' })).toHaveFocus();
+    });
   });
 });

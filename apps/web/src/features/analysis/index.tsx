@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { DICTIONARY, attributeOf, type AnalysisResult } from '@webatlas/shared';
 import { openDock } from '../shell/model/shell.store';
 import { useDictionary } from '../dictionary';
@@ -6,6 +6,7 @@ import { useMapCommands } from '../map/model/useMapCommands';
 import { useRoi } from '../roi/model/roi.store';
 import { ROI_TOOLS, toolAvailability, type Availability, type RoiTool } from '../roi/model/toolAvailability';
 import { useAnalysis } from './model/useAnalysis';
+import { takeAnalysisRequest, useAnalysisRequest } from './model/request.store';
 import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
@@ -30,6 +31,17 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   const run = useMapCommands();
   const roi = useRoi();
   const a = useAnalysis({ run });
+  // A tool asked for from the command palette: open it when the region suits it, otherwise
+  // open() puts the reason on the chip. Either way its button gets focus, once the menu shows.
+  const requested = useAnalysisRequest();
+  const { open } = a;
+  useEffect(() => {
+    if (requested === null) return;
+    const tool = takeAnalysisRequest();
+    if (tool === null) return;
+    open(tool);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-analysis-tool="${tool}"]`)?.focus());
+  }, [requested, open]);
   // A served copy missing the band falls back to the code copy rather than blanking the page.
   const dem = attributeOf(useDictionary(), 'dem', '1') ?? attributeOf(DICTIONARY, 'dem', '1')!;
   const availability = Object.fromEntries(
