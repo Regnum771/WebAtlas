@@ -5,12 +5,38 @@
 import type { EditableLayerKey } from './index.js';
 import type { ResultGeometry } from './map-commands.js';
 
-export const ANALYSIS_OPS = ['buffer', 'select_within', 'nearest', 'elevation_profile', 'zonal_elevation'] as const;
+export const ANALYSIS_OPS = [
+  'buffer', 'select_within', 'nearest', 'elevation_profile', 'zonal_elevation',
+  'admin_summary', 'density', 'enrich', 'version_changes', 'nearest_facility', 'rings', 'distance',
+] as const;
 export type AnalysisOp = (typeof ANALYSIS_OPS)[number];
+
+/** A layer an analysis reads: one of the 8 official layers, or a vector layer of a personal map. */
+export type LayerRef =
+  | { kind: 'official'; layerKey: EditableLayerKey }
+  | { kind: 'personal'; mapId: string; layerId: string };
+
+/** A sequential class, 0 lightest to 4 darkest, for choropleth results. */
+export type Tone = 0 | 1 | 2 | 3 | 4;
+export const TONES: readonly Tone[] = [0, 1, 2, 3, 4];
+
+export interface AnalysisTableColumn { key: string; label: string; unit?: string; numeric?: boolean }
+export interface AnalysisTable {
+  columns: AnalysisTableColumn[];
+  rows: Record<string, string | number | null>[];
+}
+
+/** One bar series drawn from the result's table: a category column and a value column. */
+export interface AnalysisChart { kind: 'bar'; label: string; unit?: string; categoryKey: string; valueKey: string }
+
+export interface AnalysisLegend { label: string; unit?: string; classes: { tone: Tone; min: number; max: number }[] }
 
 export interface AnalysisRow {
   layerKey?: EditableLayerKey;
   featureId?: string;
+  /** A row from a personal layer names its map and layer instead of an official layerKey. */
+  mapId?: string;
+  layerId?: string;
   name: string | null;
   lon?: number;
   lat?: number;
@@ -33,4 +59,9 @@ export interface AnalysisResult {
   attribution?: string;
   /** More matches existed than were drawn. */
   truncated?: boolean;
+  /** A full table (per unit, per cell, per feature); Xuất CSV exports it when present. */
+  table?: AnalysisTable;
+  chart?: AnalysisChart;
+  /** The classes of the toned geometries. */
+  legend?: AnalysisLegend;
 }

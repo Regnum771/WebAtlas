@@ -8,6 +8,13 @@ export const ANALYSIS_TOOL_LABELS: Record<AnalysisOp, string> = {
   nearest: 'Gần nhất',
   elevation_profile: 'Trắc diện độ cao',
   zonal_elevation: 'Thống kê độ cao',
+  admin_summary: 'Thống kê theo đơn vị hành chính',
+  density: 'Mật độ',
+  enrich: 'Gắn thuộc tính',
+  version_changes: 'Thay đổi giữa hai phiên bản',
+  nearest_facility: 'Cơ sở gần nhất',
+  rings: 'Vùng đệm nhiều vòng',
+  distance: 'Khoảng cách',
 };
 
 export interface AnalysisParams {

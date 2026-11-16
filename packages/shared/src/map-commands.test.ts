@@ -10,6 +10,7 @@ import {
   capResultItems,
   editableColumns,
   MAX_RESULT_ITEMS,
+  MAX_TONED_ITEMS,
   MAX_RESULT_VERTICES,
   type MapCommand,
   type ResultGeometry,
@@ -235,6 +236,22 @@ describe('showGeometries', () => {
       geometry: { type: 'LineString', coordinates: Array.from({ length: MAX_RESULT_VERTICES + 1 }, (_, i) => [108, 12 + i * 1e-6]) },
     };
     expect(isMapCommand({ kind: 'showGeometries', items: [huge] })).toBe(false);
+  });
+
+  it('accepts a tone from 0 to 4 and rejects anything else', () => {
+    expect(isMapCommand({ kind: 'showGeometries', items: [{ ...LINE, tone: 0 }, { ...LINE, tone: 4 }] })).toBe(true);
+    expect(isMapCommand({ kind: 'showGeometries', items: [{ ...LINE, tone: 5 }] })).toBe(false);
+    expect(isMapCommand({ kind: 'showGeometries', items: [{ ...LINE, tone: 1.5 }] })).toBe(false);
+  });
+
+  it('toned items have their own budget; the untoned cap is unchanged', () => {
+    const toned = Array.from({ length: MAX_RESULT_ITEMS + 50 }, (_, i) => ({ ...LINE, tone: (i % 5) as 0 | 1 | 2 | 3 | 4 }));
+    expect(isMapCommand({ kind: 'showGeometries', items: [LINE, ...toned] })).toBe(true);
+    const plain = Array.from({ length: MAX_RESULT_ITEMS + 1 }, () => LINE);
+    expect(isMapCommand({ kind: 'showGeometries', items: [...plain, { ...LINE, tone: 1 }] })).toBe(false);
+    const tooManyToned = Array.from({ length: MAX_TONED_ITEMS + 1 }, () => ({ ...LINE, tone: 2 as const }));
+    expect(isMapCommand({ kind: 'showGeometries', items: tooManyToned })).toBe(false);
+    expect(capResultItems(tooManyToned).items).toHaveLength(MAX_TONED_ITEMS);
   });
 
   it('capResultItems trims to the caps and says so', () => {

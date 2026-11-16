@@ -68,9 +68,18 @@ export interface ResultGeometry {
     label?: string;
     layerKey?: EditableLayerKey;
     featureId?: string;
+    /** A sequential class (0–4) for choropleth results; the map fills the shape by it. */
+    tone?: 0 | 1 | 2 | 3 | 4;
 }
 export declare const MAX_RESULT_ITEMS = 200;
 export declare const MAX_RESULT_VERTICES = 20000;
+/**
+ * Toned items (choropleth cells and units from the analysis tools) have their own, larger budget:
+ * a density grid holds up to 2,000 cells. The untoned budget above is unchanged, so the assistant's
+ * commands keep the caps they have always had.
+ */
+export declare const MAX_TONED_ITEMS = 2000;
+export declare const MAX_TONED_VERTICES = 80000;
 export declare const MAX_SOURCE_DOCUMENT_LENGTH = 500;
 export declare const MAX_SOURCE_PROVIDER_LENGTH = 200;
 /** Keeps the leading items that fit both caps. The server calls this before

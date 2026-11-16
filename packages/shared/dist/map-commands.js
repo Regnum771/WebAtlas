@@ -85,20 +85,53 @@ export const MAX_HIGHLIGHT_POINTS = 50;
 export const RESULT_ROLES = ['highlight', 'input', 'result'];
 export const MAX_RESULT_ITEMS = 200;
 export const MAX_RESULT_VERTICES = 20_000;
+/**
+ * Toned items (choropleth cells and units from the analysis tools) have their own, larger budget:
+ * a density grid holds up to 2,000 cells. The untoned budget above is unchanged, so the assistant's
+ * commands keep the caps they have always had.
+ */
+export const MAX_TONED_ITEMS = 2_000;
+export const MAX_TONED_VERTICES = 80_000;
+/** Whether a list of result items fits both budgets: untoned and toned items are counted apart. */
+function fitsBudgets(items) {
+    let plain = 0, plainV = 0, toned = 0, tonedV = 0;
+    for (const i of items) {
+        const n = countVertices(i.geometry);
+        if (i.tone === undefined) {
+            plain += 1;
+            plainV += n;
+        }
+        else {
+            toned += 1;
+            tonedV += n;
+        }
+    }
+    return plain <= MAX_RESULT_ITEMS && plainV <= MAX_RESULT_VERTICES && toned <= MAX_TONED_ITEMS && tonedV <= MAX_TONED_VERTICES;
+}
 export const MAX_SOURCE_DOCUMENT_LENGTH = 500;
 export const MAX_SOURCE_PROVIDER_LENGTH = 200;
 /** Keeps the leading items that fit both caps. The server calls this before
  *  building a command so it never emits one its own validator rejects. */
 export function capResultItems(items) {
     const kept = [];
-    let vertices = 0;
+    let plain = 0, plainV = 0, toned = 0, tonedV = 0;
     for (const item of items) {
         const n = countVertices(item.geometry);
-        if (kept.length >= MAX_RESULT_ITEMS || vertices + n > MAX_RESULT_VERTICES) {
+        const isToned = item.tone !== undefined;
+        const over = isToned
+            ? toned >= MAX_TONED_ITEMS || tonedV + n > MAX_TONED_VERTICES
+            : plain >= MAX_RESULT_ITEMS || plainV + n > MAX_RESULT_VERTICES;
+        if (over)
             return { items: kept, truncated: true };
-        }
         kept.push(item);
-        vertices += n;
+        if (isToned) {
+            toned += 1;
+            tonedV += n;
+        }
+        else {
+            plain += 1;
+            plainV += n;
+        }
     }
     return { items: kept, truncated: false };
 }
@@ -127,7 +160,8 @@ function isResultGeometry(value) {
         RESULT_ROLES.includes(r.role) &&
         (r.label === undefined || typeof r.label === 'string') &&
         (r.layerKey === undefined || isLayerKey(r.layerKey)) &&
-        (r.featureId === undefined || typeof r.featureId === 'string'));
+        (r.featureId === undefined || typeof r.featureId === 'string') &&
+        (r.tone === undefined || (Number.isInteger(r.tone) && r.tone >= 0 && r.tone <= 4)));
 }
 function isValueRecord(value, allowed) {
     if (typeof value !== 'object' || value === null || Array.isArray(value))
@@ -181,12 +215,11 @@ export function isMapCommand(value) {
         case 'clearHighlights':
             return true;
         case 'showGeometries': {
-            if (!Array.isArray(c.items) || c.items.length === 0 || c.items.length > MAX_RESULT_ITEMS)
+            if (!Array.isArray(c.items) || c.items.length === 0 || c.items.length > MAX_RESULT_ITEMS + MAX_TONED_ITEMS)
                 return false;
             if (!c.items.every(isResultGeometry))
                 return false;
-            const vertices = c.items.reduce((n, i) => n + countVertices(i.geometry), 0);
-            return vertices <= MAX_RESULT_VERTICES && (c.fit === undefined || typeof c.fit === 'boolean');
+            return fitsBudgets(c.items) && (c.fit === undefined || typeof c.fit === 'boolean');
         }
         case 'showRoi':
             return (isGeoJsonGeometry(c.geometry) &&
