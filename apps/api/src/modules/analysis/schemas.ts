@@ -84,3 +84,12 @@ export type ProfileInput = z.infer<typeof ProfileInput>;
 
 export const ZonalInput = z.object({ roi: RoiSchema });
 export type ZonalInput = z.infer<typeof ZonalInput>;
+
+export const AdminSummaryInput = z.object({
+  roi: RoiSchema,
+  layer: LayerRefSchema,
+  level: z.enum(['province', 'ward']),
+  measure: z.enum(['count', 'length', 'area', 'sum', 'mean']),
+  field: z.string().min(1).max(100).optional(),
+});
+export type AdminSummaryInput = z.infer<typeof AdminSummaryInput>;

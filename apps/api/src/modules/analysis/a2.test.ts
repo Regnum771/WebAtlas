@@ -213,3 +213,82 @@ describe('E1: clipped length and area in Chọn trong vùng', () => {
     expect(s['Bản đồ A2 › Hình: tỉ lệ diện tích vùng (%)']).toBeCloseTo((want.km2 / want.region) * 100, 0);
   });
 });
+
+describe('E2: admin_summary', () => {
+  // A square around a point on a province border, so the region crosses two provinces, with a
+  // free layer of points, lines and polygons inside it.
+  let border: { roi: Record<string, unknown>; pts: string; lines: string; polys: string };
+  beforeAll(async () => {
+    const { rows: [p] } = await getPool().query<{ x: number; y: number }>(
+      // The border point nearest a dam: inside the working region, where analysis is allowed.
+      `WITH d AS (SELECT geom FROM water.dams_active WHERE geom IS NOT NULL ORDER BY id LIMIT 1)
+       SELECT ST_X(pt) AS x, ST_Y(pt) AS y FROM (
+         SELECT ST_ClosestPoint(b.geom, d.geom) AS pt FROM admin.province_borders b, d
+          ORDER BY b.geom <-> d.geom LIMIT 1) s`
+    );
+    const d = 0.05;
+    const sq = (x0: number, y0: number, x1: number, y1: number) => `POLYGON((${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1}, ${x0} ${y0}))`;
+    const roi = { source: 'drawn', geometry: { type: 'Polygon', coordinates: [[[p.x - d, p.y - d], [p.x + d, p.y - d], [p.x + d, p.y + d], [p.x - d, p.y + d], [p.x - d, p.y - d]]] } };
+    const m = await newMap(O, 'Ranh giới');
+    const pts = await freeLayer(m, 'Điểm', [{ name: 'ten', type: 'text' }, { name: 'cong_suat', type: 'number' }],
+      Array.from({ length: 9 }, (_, i) => ({ wkt: `POINT(${p.x - 0.04 + (i % 3) * 0.04} ${p.y - 0.04 + Math.floor(i / 3) * 0.04})`, properties: { ten: `P${i}`, cong_suat: i + 1 } })));
+    const lines = await freeLayer(m, 'Đường', [{ name: 'ten', type: 'text' }], [
+      { wkt: `LINESTRING(${p.x - 0.08} ${p.y}, ${p.x + 0.08} ${p.y})`, properties: { ten: 'Ngang' } },
+      { wkt: `LINESTRING(${p.x} ${p.y - 0.08}, ${p.x} ${p.y + 0.08})`, properties: { ten: 'Dọc' } },
+    ]);
+    const polys = await freeLayer(m, 'Vùng', [{ name: 'ten', type: 'text' }], [
+      { wkt: sq(p.x - 0.03, p.y - 0.03, p.x + 0.03, p.y + 0.03), properties: { ten: 'Giữa' } },
+    ]);
+    border = { roi, pts, lines, polys };
+    (border as Record<string, unknown>).mapId = m;
+  });
+  const ref = (layerId: string) => ({ kind: 'personal', mapId: (border as unknown as { mapId: string }).mapId, layerId });
+  const run = async (body: Record<string, unknown>) => {
+    const res = await analyse(O, 'admin_summary', { roi: border.roi, level: 'province', ...body });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json();
+  };
+  const sumOf = (r: { table: { rows: { value: number }[] } }) => r.table.rows.reduce((a, x) => a + x.value, 0);
+
+  it('splits the region by province, and point counts add up to Chọn trong vùng (REVIEW FOCUS 2)', async () => {
+    const r = await run({ layer: ref(border.pts), measure: 'count' });
+    expect(r.table.rows.length).toBeGreaterThanOrEqual(2);
+    expect(sumOf(r)).toBe(9);
+    expect(r.legend.classes[0]).toEqual({ tone: 0, min: 0, max: 0 });
+    expect(r.geometries.filter((g: { tone?: number }) => g.tone !== undefined)).toHaveLength(r.table.rows.length);
+  });
+
+  it('lengths and areas per unit add up to the clipped totals (REVIEW FOCUS 2)', async () => {
+    const within = (await analyse(O, 'select_within', { roi: border.roi, layers: [ref(border.lines), ref(border.polys)] })).json().summary;
+    const km = within['Ranh giới › Đường: chiều dài trong vùng (km)'];
+    const km2 = within['Ranh giới › Vùng: diện tích trong vùng (km²)'];
+    const len = await run({ layer: ref(border.lines), measure: 'length' });
+    const area = await run({ layer: ref(border.polys), measure: 'area' });
+    expect(Math.abs(sumOf(len) - km) / km).toBeLessThan(0.005);
+    expect(Math.abs(sumOf(area) - km2) / km2).toBeLessThan(0.005);
+  });
+
+  it('sums a numeric field, and refuses a field that is not one', async () => {
+    const r = await run({ layer: ref(border.pts), measure: 'sum', field: 'cong_suat' });
+    expect(sumOf(r)).toBe(45);
+    const bad = await analyse(O, 'admin_summary', { roi: border.roi, level: 'province', layer: ref(border.pts), measure: 'sum', field: 'ten' });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.message).toBe('Trường "ten" không phải trường số của lớp này.');
+  });
+
+  it('length needs lines', async () => {
+    const res = await analyse(O, 'admin_summary', { roi: border.roi, level: 'province', layer: ref(border.pts), measure: 'length' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe('Đo chiều dài cần một lớp đường.');
+  });
+
+  it('sums dam capacity per ward on the official layer', async () => {
+    const { rows: [dam] } = await getPool().query<{ lon: number; lat: number }>(
+      `SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat FROM water.dams_active WHERE wattage_mw IS NOT NULL ORDER BY id LIMIT 1`
+    );
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [dam.lon, dam.lat] }, radiusKm: 10 };
+    const res = await analyse(O, 'admin_summary', { roi, level: 'ward', layer: { kind: 'official', layerKey: 'dams' }, measure: 'sum', field: 'wattage_mw' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(sumOf(res.json())).toBeGreaterThan(0);
+  });
+});
