@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   getShell, openTool, toggleTool, closeTool, toggleAssistant, closeAssistant, resetShell,
-  openDock, closeDock, toggleForecastDock, setDockTab, toggleContents,
+  openDock, closeDock, toggleForecastDock, setDockTab, toggleContents, foldContentsFor, releaseContentsFold,
 } from './shell.store';
 
 beforeEach(() => { resetShell(); });
@@ -99,5 +99,56 @@ describe('shell store', () => {
     openDock();
     closeDock();
     expect(getShell().contentsCollapsed).toBe(true);
+  });
+
+  describe('folding the panel while drawing', () => {
+    it('folds an open panel and gives it back when the drawing ends', () => {
+      foldContentsFor('drawing');
+      expect(getShell().contentsCollapsed).toBe(true);
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('a panel already folded stays folded', () => {
+      toggleContents();
+      foldContentsFor('drawing');
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(true);
+    });
+
+    it('folding twice, or releasing without a fold, changes nothing more', () => {
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(false);
+      foldContentsFor('drawing');
+      foldContentsFor('drawing');
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('the reader opening the panel while drawing wins', () => {
+      foldContentsFor('drawing');
+      toggleContents();
+      expect(getShell().contentsCollapsed).toBe(false);
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('drawing ends while the dock is open: the panel waits for the dock', () => {
+      foldContentsFor('drawing');
+      openDock();
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(true);
+      closeDock();
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
+
+    it('the dock closes while drawing: the panel waits for the drawing', () => {
+      openDock();
+      foldContentsFor('drawing');
+      closeDock();
+      expect(getShell().contentsCollapsed).toBe(true);
+      releaseContentsFold('drawing');
+      expect(getShell().contentsCollapsed).toBe(false);
+    });
   });
 });

@@ -10,7 +10,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busyLabel?: string;
 }
 
-/** A busy button keeps focus (no `disabled`), shows a spinner and swallows clicks and form submits. */
+/**
+ * A busy button keeps focus (no `disabled`), shows a spinner and swallows clicks and form submits.
+ * An `aria-disabled` button does the same without the spinner: it stays focusable, so a reason
+ * tied to it with aria-describedby is reachable (U-10).
+ */
 export function Button({
   variant = 'outline',
   size = 'md',
@@ -21,8 +25,9 @@ export function Button({
   onClick,
   ...rest
 }: ButtonProps) {
+  const inert = busy || rest['aria-disabled'] === true || rest['aria-disabled'] === 'true';
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (busy) {
+    if (inert) {
       event.preventDefault();
       return;
     }
@@ -36,7 +41,7 @@ export function Button({
       type={type}
       onClick={handleClick}
       aria-busy={busy ? true : undefined}
-      aria-disabled={busy ? true : undefined}
+      aria-disabled={inert ? true : undefined}
     >
       {busy ? (
         <>

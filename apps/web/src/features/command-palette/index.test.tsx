@@ -6,6 +6,7 @@ import CommandPalette from './index';
 import { isTypingTarget, parseLatLon } from './model/useCommandPalette';
 import { getShell, resetShell } from '../shell/model/shell.store';
 import * as api from '../search/api/search.api';
+import { resetAnalysisRequest, takeAnalysisRequest } from '../analysis/model/request.store';
 
 // cmdk scrolls the selected item into view; jsdom has neither of these.
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -152,7 +153,10 @@ describe('CommandPalette', () => {
     renderPalette();
     const open = () => user.click(screen.getByRole('button', { name: /Tìm địa danh/ }));
     await open();
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Tắt hết lớp', 'In và xuất', 'Trợ lý/']);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Tắt hết lớp', 'In và xuất', 'Trợ lý/',
+      'Phân tích: Chọn trong vùng', 'Phân tích: Gần nhất', 'Phân tích: Thống kê độ cao', 'Phân tích: Trắc diện độ cao',
+    ]);
     await user.click(screen.getByRole('option', { name: 'Tắt hết lớp' }));
     expect(run.mock.calls.map((c) => c[0])).toEqual([
       { kind: 'setLayerVisible', layerStateId: 'layer_dams', visible: false },
@@ -164,5 +168,19 @@ describe('CommandPalette', () => {
     await open();
     await user.click(screen.getByRole('option', { name: /Trợ lý/ }));
     expect(getShell().assistantOpen).toBe(true);
+  });
+
+  it('opens an analysis tool by name: the Vùng phân tích menu, with that tool asked for', async () => {
+    const user = userEvent.setup();
+    resetAnalysisRequest();
+    renderPalette();
+    await user.click(screen.getByRole('button', { name: /Tìm địa danh/ }));
+    await user.type(screen.getByRole('combobox'), 'trac dien');
+    const commands = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(commands).toContain('Phân tích: Trắc diện độ cao');
+    expect(commands).not.toContain('Phân tích: Gần nhất');
+    await user.click(screen.getByRole('option', { name: 'Phân tích: Trắc diện độ cao' }));
+    expect(getShell().tool).toBe('roi');
+    expect(takeAnalysisRequest()).toBe('elevation_profile');
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Pentagon, RectangleHorizontal, Spline, MapPin } from 'lucide-react';
 import type { DrawnRoiGeometry } from '@webatlas/shared';
 import { Button } from '../../../shared/ui/Button';
@@ -7,6 +7,11 @@ import { claimDrawing, releaseDrawing, setDrawFeedback, useDrawFeedback } from '
 import { attachDrawAids, closeTolerancePx, validateShape } from '../../map/model/drawAids';
 import { startRoiDraw } from '../../map/model/roiDraw';
 import { setRoi, setRoiHint, startDrawing, stopDrawing, useRoi, type RoiDrawKind } from '../model/roi.store';
+import { foldContentsFor, releaseContentsFold } from '../../shell/model/shell.store';
+import { ToolActions, ToolSection } from '../../../shared/ui/ToolSection';
+
+/** Widths where the dock is a drawer and the contents panel covers the map's left half. */
+const NARROW = '(max-width: 1099.98px)';
 
 /** `label` is the full accessible name; `text` is the short word shown beside the icon. */
 const KINDS: { kind: RoiDrawKind; label: string; text: string; icon: ReactNode }[] = [
@@ -17,11 +22,9 @@ const KINDS: { kind: RoiDrawKind; label: string; text: string; icon: ReactNode }
 ];
 
 export function RoiDrawButtonsView({ active, onDraw }: { active: RoiDrawKind | null; onDraw: (kind: RoiDrawKind) => void }) {
-  const headingId = useId();
   return (
-    <div className="tool-section" role="group" aria-labelledby={headingId}>
-      <h3 id={headingId} className="tool-heading">Vẽ vùng</h3>
-      <div className="tool-buttons">
+    <ToolSection title="Vẽ vùng">
+      <ToolActions>
         {KINDS.map(({ kind, label, text, icon }) => (
           <Button
             key={kind} size="sm" variant={active === kind ? 'solid' : 'outline'}
@@ -30,8 +33,8 @@ export function RoiDrawButtonsView({ active, onDraw }: { active: RoiDrawKind | n
             {icon}{text}
           </Button>
         ))}
-      </div>
-    </div>
+      </ToolActions>
+    </ToolSection>
   );
 }
 
@@ -45,6 +48,13 @@ export default function RoiDrawButtons() {
   const roi = useRoi();
   const { owner } = useDrawFeedback();
   const drawing = roi.status === 'drawing' ? roi.drawKind : null;
+
+  // Below 1100 px the contents panel and this menu leave too little map to draw on (F3).
+  useEffect(() => {
+    if (!drawing || window.matchMedia?.(NARROW).matches !== true) return;
+    foldContentsFor('drawing');
+    return () => releaseContentsFold('drawing');
+  }, [drawing]);
 
   useEffect(() => {
     if (!map || !drawing) return;

@@ -1,4 +1,9 @@
+import { useId, type ReactNode } from 'react';
 import { EDITABLE_LAYER_KEYS, type EditableLayerKey } from '@webatlas/shared';
+import { Checkbox } from '../../../shared/ui/shadcn/checkbox';
+import { Input } from '../../../shared/ui/shadcn/input';
+import { Label } from '../../../shared/ui/shadcn/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/ui/shadcn/select';
 import { Button } from '../../../shared/ui/Button';
 import { Message } from '../../../shared/ui/Message';
 import type { RoiTool } from '../../roi/model/toolAvailability';
@@ -32,46 +37,57 @@ export interface AnalysisParamsViewProps {
 /** Only the tool's own parameters: the ROI is already chosen, so there is no draw step. */
 export function AnalysisParamsView({ tool, roiLabel, params, status, error, onParams, onRun, onCancel }: AnalysisParamsViewProps) {
   const busy = status === 'running';
+  const id = useId();
   return (
-    <section className="analysis-card" aria-label={ANALYSIS_TOOL_LABELS[tool]}>
-      <h3 className="analysis-card-title">{ANALYSIS_TOOL_LABELS[tool]}</h3>
-      {roiLabel && <p className="analysis-note">Vùng phân tích: {roiLabel}</p>}
-      <p className="analysis-note">{HINT[tool]}</p>
+    <section className="flex flex-col gap-gap text-body text-ink" aria-label={ANALYSIS_TOOL_LABELS[tool]}>
+      <h3 className="m-0 text-panel font-semibold">{ANALYSIS_TOOL_LABELS[tool]}</h3>
+      {roiLabel && <p className="m-0 text-label text-ink-2">Vùng phân tích: {roiLabel}</p>}
+      <p className="m-0 text-label text-ink-2">{HINT[tool]}</p>
 
       {tool === 'select_within' && (
-        <fieldset className="analysis-layers"><legend>Lớp cần chọn</legend>
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="mb-1.5 p-0 text-label font-semibold text-ink-2">Lớp cần chọn</legend>
+          {/* The grid sits inside: Chrome does not lay a fieldset out as a grid reliably. */}
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
           {EDITABLE_LAYER_KEYS.map((k) => (
-            <label key={k}>
-              <input type="checkbox" checked={params.layerKeys.includes(k)}
-                onChange={(e) => onParams({
-                  layerKeys: e.target.checked ? [...params.layerKeys, k] : params.layerKeys.filter((x) => x !== k),
-                })} />
-              {LAYER_NAMES[k]}
-            </label>
+            <div key={k} className="flex items-center gap-1.5">
+              <Checkbox
+                id={`${id}-${k}`} checked={params.layerKeys.includes(k)}
+                onCheckedChange={(on) => onParams({
+                  layerKeys: on === true ? [...params.layerKeys, k] : params.layerKeys.filter((x) => x !== k),
+                })}
+              />
+              <Label htmlFor={`${id}-${k}`} className="font-normal">{LAYER_NAMES[k]}</Label>
+            </div>
           ))}
+          </div>
         </fieldset>
       )}
       {tool === 'nearest' && (
         <>
-          <label>Lớp
-            <select value={params.layerKey} onChange={(e) => onParams({ layerKey: e.target.value as EditableLayerKey })}>
-              {EDITABLE_LAYER_KEYS.map((k) => <option key={k} value={k}>{LAYER_NAMES[k]}</option>)}
-            </select>
-          </label>
-          <label>Số đối tượng
-            <input type="number" min={1} max={25} value={params.k} onChange={(e) => onParams({ k: Number(e.target.value) })} />
-          </label>
+          <Field label="Lớp" htmlFor={`${id}-layer`}>
+            <Select value={params.layerKey} onValueChange={(v) => onParams({ layerKey: v as EditableLayerKey })}>
+              <SelectTrigger id={`${id}-layer`} className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {EDITABLE_LAYER_KEYS.map((k) => <SelectItem key={k} value={k}>{LAYER_NAMES[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Số đối tượng" htmlFor={`${id}-k`}>
+            <Input id={`${id}-k`} type="number" min={1} max={25} className="w-20 font-num" value={params.k}
+              onChange={(e) => onParams({ k: Number(e.target.value) })} />
+          </Field>
         </>
       )}
       {tool === 'elevation_profile' && (
-        <label>Số điểm lấy mẫu
-          <input type="number" min={2} max={200} value={params.samples}
+        <Field label="Số điểm lấy mẫu" htmlFor={`${id}-samples`}>
+          <Input id={`${id}-samples`} type="number" min={2} max={200} className="w-20 font-num" value={params.samples}
             onChange={(e) => onParams({ samples: Number(e.target.value) })} />
-        </label>
+        </Field>
       )}
 
       {error && <Message tone="error" title={error} />}
-      <div className="analysis-actions">
+      <div className="flex flex-wrap gap-1.5">
         <Button
           variant="solid" size="sm" busy={busy} busyLabel="Đang tính" onClick={onRun}
           disabled={tool === 'select_within' && params.layerKeys.length === 0}
@@ -81,5 +97,15 @@ export function AnalysisParamsView({ tool, roiLabel, params, status, error, onPa
         <Button variant="quiet" size="sm" onClick={onCancel}>Huỷ</Button>
       </div>
     </section>
+  );
+}
+
+/** A label left, its control right, on one row. */
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Label htmlFor={htmlFor} className="font-normal">{label}</Label>
+      {children}
+    </div>
   );
 }

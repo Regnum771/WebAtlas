@@ -90,6 +90,33 @@ dòng `FAIL` nào. **`SKIPPED` không phải là đạt**: chỉ coi là kiểm 
 
 `verify-shell.mjs` (khung trước K3) đã bỏ cùng các kiểm tra cũ của nó.
 
+# Script kiểm chứng công cụ phân tích (A1)
+
+`verify-analysis.mjs` chạy mọi công cụ phân tích trên Chrome, chưa đăng nhập, ở ba cỡ cửa sổ
+768×900, 1100×900 và 1440×900. Mỗi kiểm tra in đúng một dòng `PASS`, `FAIL` hoặc `NOTE`:
+
+1. Menu Vùng phân tích có các nhóm công cụ, đủ bốn công cụ cùng dòng "Vẽ hoặc chọn một vùng
+   trước."; menu nằm trong sân khấu, không chạm thanh trạng thái.
+2. Bắt đầu vẽ thì Mục lục thu gọn dưới 1100 px, và giữ nguyên từ 1100 px trở lên.
+3. Hình chữ nhật vẽ xong thành vùng phân tích; ba công cụ cho vùng bật, Trắc diện độ cao tắt kèm
+   lý do.
+4. Chọn trong vùng, Gần nhất, Thống kê độ cao chạy với tham số mặc định và hiện kết quả ở khung
+   Phân tích; thanh trạng thái không bị che.
+5. Xuất CSV tải về một tệp CSV có dòng tiêu đề (lưu trong `--out`).
+6. Dùng làm vùng ở dòng đầu của Gần nhất biến đối tượng đó thành vùng phân tích.
+7. Một đường vẽ xong chạy được Trắc diện độ cao; thẻ Bảng liệt kê các mẫu.
+8. Một điểm chạy được Gần nhất; Chọn trong vùng đòi bán kính, chạy được sau khi đặt 5 km.
+9. `Ctrl K` → "trac dien" → "Phân tích: Trắc diện độ cao" mở menu, nút công cụ nhận tiêu điểm.
+10. Không có lỗi trang hay lỗi console. Lỗi ô nền bản đồ của GeoServer chỉ được đếm thành `NOTE`
+    (lỗi F6 của thiết kế, không thuộc script này).
+
+Ảnh từng bước lưu theo cỡ cửa sổ trong `--out/<rộng>/`. Yêu cầu và biến môi trường như script
+khung màn hình ở trên (không cần tài khoản).
+
+```bash
+npm run verify:analysis -w @webatlas/web -- --out <thư-mục>
+```
+
 # Script kiểm chứng các trang K5
 
 `verify-pages.mjs` kiểm trên trình duyệt các trang K5 ở 768×900, 1100×900 và 1440×900, mỗi kiểm tra một dòng

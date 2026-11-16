@@ -57,8 +57,14 @@
 @source "../features/forecast-dock";
 @source not "../features/forecast-dock/**/*.test.*";
 @source "../features/flood-scenario/ui/LevelChart.view.tsx";
-@source "../features/analysis/ui/ProfileChart.view.tsx";
-@source "../features/analysis/ui/AnalysisResultCard.view.tsx";
+@source "../features/analysis/ui";
+@source not "../features/analysis/ui/**/*.test.*";
+@source "../features/analysis/index.tsx";
+@source "../features/roi/ui";
+@source not "../features/roi/ui/**/*.test.*";
+@source "../features/add-data/index.tsx";
+@source "../features/add-data/ui/AddWmsForm.view.tsx";
+@source "../features/catalogue/ui/CatalogueLayersSection.view.tsx";
 @source "../components/DynamicPopup.tsx";
 @source "../components/AttrTable.tsx";
 

@@ -4,6 +4,7 @@ import { addWmsOverlay } from '../map/model/wmsOverlay';
 import { dismissToast, showToast } from '../../shared/ui/toast.store';
 import { CataloguePicker } from '../catalogue';
 import { AddWmsFormView } from './ui/AddWmsForm.view';
+import { ToolSection } from '../../shared/ui/ToolSection';
 
 /** Thêm dữ liệu: two tabs — catalogue entries (Từ Danh mục) and a reader's own WMS layer (WMS khác); the WMS one puts its layer on the map and reports how it went in a popup. */
 export default function AddData() {
@@ -22,7 +23,7 @@ export default function AddData() {
   };
 
   return (
-    <div className="tool-section">
+    <ToolSection>
       <div className="tabs" role="tablist" aria-label="Nguồn dữ liệu">
         <button type="button" role="tab" id="add-data-tab-catalogue" aria-selected={tab === 'catalogue'}
           aria-controls="add-data-panel" className={tab === 'catalogue' ? 'tab on' : 'tab'} onClick={() => setTab('catalogue')}>
@@ -36,6 +37,6 @@ export default function AddData() {
       <div id="add-data-panel" role="tabpanel" aria-labelledby={`add-data-tab-${tab}`}>
         {tab === 'catalogue' ? <CataloguePicker /> : <AddWmsFormView onAdd={onAdd} />}
       </div>
-    </div>
+    </ToolSection>
   );
 }

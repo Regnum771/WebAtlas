@@ -560,19 +560,11 @@ body {
 .proposal-source { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px; }
 
 /* Spatial analysis: the parameter form and the result, inside the Vùng phân tích menu */
-.analysis-card { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
-.analysis-card label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.analysis-card-title { margin: 0; font-size: var(--text-md); font-weight: 600; }
 .analysis-summary { border-collapse: collapse; width: 100%; }
 .analysis-summary th { text-align: left; font-weight: 500; padding: 2px 8px 2px 0; }
 .analysis-summary td { text-align: right; font-variant-numeric: tabular-nums; }
-.analysis-rows { list-style: none; margin: 0; padding: 0; max-height: 140px; overflow-y: auto; }
-.analysis-row { background: none; border: none; padding: 2px 0; cursor: pointer; text-align: left; color: var(--ink); }
-.analysis-row-meta { color: var(--ink-2); }
-.analysis-note, .analysis-attribution { margin: 0; font-size: var(--text-xs); color: var(--ink-2); }
+.analysis-note { margin: 0; font-size: var(--text-xs); color: var(--ink-2); }
 .analysis-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.analysis-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; border: none; padding: 0; margin: 0; }
-.analysis-layers label { justify-content: flex-start; }
 
 /* Print / export the map */
 /* A page over the map, below the top bar (spec, Screens); the map and its chrome stay mounted
@@ -702,19 +694,6 @@ body {
   .print-route { position: static; background: none; padding: 0; overflow: visible; }
   .print-sheet { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; padding: 0; }
 }
-
-/* Region of interest, outside the tool menu: the popup's candidates and the
-   "use as region" button. The region status itself is .roi-status in shell.css;
-   .roi-chip-muted stays for RoiCandidates.view. */
-.roi-chip-muted { color: var(--ink-2); }
-
-.use-as-roi { background: none; border: 1px solid var(--ink); color: var(--ink); border-radius: var(--radius);
-  padding: 0 6px; margin-left: 6px; font-size: var(--text-xs); cursor: pointer; }
-.roi-candidates { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 6px; font-size: var(--text-xs); }
-.roi-candidates-title { color: var(--ink-2); margin-bottom: 4px; }
-.roi-candidates ul { list-style: none; margin: 0; padding: 0; }
-.roi-candidate { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }
-.roi-candidate button { background: none; border: none; color: var(--ink); cursor: pointer; font: inherit; }
 
 /* Access groups: unit picker and form fieldsets */
 

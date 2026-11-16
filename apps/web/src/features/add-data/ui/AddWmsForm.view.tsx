@@ -3,6 +3,7 @@ import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { useFormFields } from '../../../shared/ui/useFormFields';
 import { validateLayerName, validateWmsUrl } from '../model/validation';
+import { TOOL_HEADING_CLASS, ToolActions } from '../../../shared/ui/ToolSection';
 
 export interface AddWmsFormViewProps {
   onAdd: (layer: { url: string; layerName: string }) => void;
@@ -30,8 +31,8 @@ export function AddWmsFormView({ onAdd }: AddWmsFormViewProps) {
   };
 
   return (
-    <form className="tool-section" noValidate onSubmit={onSubmit}>
-      <h3 className="tool-heading">Thêm lớp WMS</h3>
+    <form className="flex flex-col gap-gap" noValidate onSubmit={onSubmit} aria-labelledby="wms-heading">
+      <h3 id="wms-heading" className={TOOL_HEADING_CLASS}>Thêm lớp WMS</h3>
       <TextField
         ref={urlRef}
         id="wms-url"
@@ -53,9 +54,9 @@ export function AddWmsFormView({ onAdd }: AddWmsFormViewProps) {
         onChange={(e) => fields.set('layerName', e.target.value)}
         onBlur={() => fields.blur('layerName')}
       />
-      <div className="tool-buttons">
+      <ToolActions>
         <Button type="submit" variant="solid">Thêm vào bản đồ</Button>
-      </div>
+      </ToolActions>
     </form>
   );
 }

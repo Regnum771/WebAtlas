@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { DICTIONARY, attributeOf, type AnalysisResult } from '@webatlas/shared';
 import { openDock } from '../shell/model/shell.store';
 import { useDictionary } from '../dictionary';
@@ -6,9 +6,11 @@ import { useMapCommands } from '../map/model/useMapCommands';
 import { useRoi } from '../roi/model/roi.store';
 import { ROI_TOOLS, toolAvailability, type Availability, type RoiTool } from '../roi/model/toolAvailability';
 import { useAnalysis } from './model/useAnalysis';
-import { AnalysisButtonsView } from './ui/AnalysisButtons.view';
+import { takeAnalysisRequest, useAnalysisRequest } from './model/request.store';
+import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
+import { Button } from '../../shared/ui/Button';
 import { AnalysisResultCardView } from './ui/AnalysisResultCard.view';
 
 export interface AnalysisResultSlot {
@@ -29,6 +31,17 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   const run = useMapCommands();
   const roi = useRoi();
   const a = useAnalysis({ run });
+  // A tool asked for from the command palette: open it when the region suits it, otherwise
+  // open() puts the reason on the chip. Either way its button gets focus, once the menu shows.
+  const requested = useAnalysisRequest();
+  const { open } = a;
+  useEffect(() => {
+    if (requested === null) return;
+    const tool = takeAnalysisRequest();
+    if (tool === null) return;
+    open(tool);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-analysis-tool="${tool}"]`)?.focus());
+  }, [requested, open]);
   // A served copy missing the band falls back to the code copy rather than blanking the page.
   const dem = attributeOf(useDictionary(), 'dem', '1') ?? attributeOf(DICTIONARY, 'dem', '1')!;
   const availability = Object.fromEntries(
@@ -36,7 +49,7 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   ) as Record<RoiTool, Availability>;
 
   const buttons = (
-    <AnalysisButtonsView active={a.active} availability={availability} hasRegion={roi.resolved !== null} onOpen={a.open} />
+    <AnalysisMenuView active={a.active} availability={availability} hasRegion={roi.resolved !== null} onOpen={a.open} />
   );
   const panel = a.active ? (
     <AnalysisParamsView
@@ -44,9 +57,9 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
       onParams={a.setParams} onRun={() => void a.execute()} onCancel={a.cancel}
     />
   ) : a.result ? (
-    <p className="analysis-note">
-      Kết quả ở khung Phân tích.{' '}
-      <button type="button" className="link" onClick={() => openDock('analysis')}>Xem kết quả</button>
+    <p className="m-0 flex flex-wrap items-center gap-1.5 text-label text-ink-2">
+      Kết quả ở khung Phân tích.
+      <Button variant="quiet" size="sm" onClick={() => openDock('analysis')}>Xem kết quả</Button>
     </p>
   ) : null;
 

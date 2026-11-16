@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ResolvedRoi } from '@webatlas/shared';
 import { ROI_TOOLS, toolAvailability, type Availability, type RoiTool } from '../../roi/model/toolAvailability';
-import { AnalysisButtonsView } from './AnalysisButtons.view';
+import { AnalysisMenuView } from './AnalysisMenu.view';
 
 const availabilityFor = (roi: ResolvedRoi | null) =>
   Object.fromEntries(ROI_TOOLS.map((tool) => [tool, toolAvailability(tool, roi)])) as Record<RoiTool, Availability>;
@@ -14,16 +14,27 @@ const line: ResolvedRoi = {
 };
 const area: ResolvedRoi = { ...line, label: 'Tỉnh Đắk Lắk', kind: 'area', measure: { areaKm2: 896 } };
 
-describe('AnalysisButtonsView', () => {
-  it('labels the four tools with text, with no Vùng đệm', () => {
-    render(<AnalysisButtonsView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
+describe('AnalysisMenuView', () => {
+  it('labels the four tools with text, in menu order, with no Vùng đệm', () => {
+    render(<AnalysisMenuView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Chọn trong vùng', 'Thống kê độ cao', 'Trắc diện độ cao', 'Gần nhất',
+      'Chọn trong vùng', 'Gần nhất', 'Thống kê độ cao', 'Trắc diện độ cao',
     ]);
   });
 
+  it('groups the tools under their headings, and only groups that have tools', () => {
+    render(<AnalysisMenuView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Trong vùng', 'Khoảng cách', 'Địa hình và dòng chảy',
+    ]);
+    const terrain = screen.getByRole('group', { name: 'Địa hình và dòng chảy' });
+    expect(within(terrain).getAllByRole('button').map((b) => b.textContent)).toEqual(['Thống kê độ cao', 'Trắc diện độ cao']);
+    expect(screen.queryByRole('group', { name: 'Thiên tai' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Phân tích' })).toBeInTheDocument();
+  });
+
   it('with no region, every tool is disabled and one line says why', () => {
-    render(<AnalysisButtonsView active={null} availability={availabilityFor(null)} hasRegion={false} onOpen={vi.fn()} />);
+    render(<AnalysisMenuView active={null} availability={availabilityFor(null)} hasRegion={false} onOpen={vi.fn()} />);
     expect(screen.getAllByText('Vẽ hoặc chọn một vùng trước.')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Chọn trong vùng' })).toHaveAccessibleDescription('Vẽ hoặc chọn một vùng trước.');
     for (const button of screen.getAllByRole('button')) {
@@ -34,7 +45,7 @@ describe('AnalysisButtonsView', () => {
   });
 
   it('a tool the region does not suit says its own reason beside it', () => {
-    render(<AnalysisButtonsView active={null} availability={availabilityFor(line)} hasRegion onOpen={vi.fn()} />);
+    render(<AnalysisMenuView active={null} availability={availabilityFor(line)} hasRegion onOpen={vi.fn()} />);
     const zonal = screen.getByRole('button', { name: 'Thống kê độ cao' });
     expect(zonal).toHaveAttribute('aria-disabled', 'true');
     expect(zonal).toHaveAccessibleDescription('Cần một vùng — thêm bán kính');
@@ -43,7 +54,7 @@ describe('AnalysisButtonsView', () => {
   });
 
   it('a tool that can run is not disabled and carries no reason', () => {
-    render(<AnalysisButtonsView active={null} availability={availabilityFor(line)} hasRegion onOpen={vi.fn()} />);
+    render(<AnalysisMenuView active={null} availability={availabilityFor(line)} hasRegion onOpen={vi.fn()} />);
     const profile = screen.getByRole('button', { name: 'Trắc diện độ cao' });
     expect(profile).not.toHaveAttribute('aria-disabled');
     expect(profile).not.toHaveAttribute('aria-describedby');
@@ -51,7 +62,7 @@ describe('AnalysisButtonsView', () => {
 
   it('pressing a disabled tool does not open it', async () => {
     const onOpen = vi.fn();
-    render(<AnalysisButtonsView active={null} availability={availabilityFor(line)} hasRegion onOpen={onOpen} />);
+    render(<AnalysisMenuView active={null} availability={availabilityFor(line)} hasRegion onOpen={onOpen} />);
     const zonal = screen.getByRole('button', { name: 'Thống kê độ cao' });
     expect(zonal).not.toBeDisabled();
     await userEvent.click(zonal);
@@ -60,7 +71,7 @@ describe('AnalysisButtonsView', () => {
 
   it('pressing a tool that can run opens it, and the open one is pressed', async () => {
     const onOpen = vi.fn();
-    render(<AnalysisButtonsView active="nearest" availability={availabilityFor(line)} hasRegion onOpen={onOpen} />);
+    render(<AnalysisMenuView active="nearest" availability={availabilityFor(line)} hasRegion onOpen={onOpen} />);
     expect(screen.getByRole('button', { name: 'Gần nhất' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Trắc diện độ cao' })).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(screen.getByRole('button', { name: 'Trắc diện độ cao' }));
