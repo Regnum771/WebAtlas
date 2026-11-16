@@ -14,6 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fromLonLat } from 'ol/proj';
 import { useMapContext } from '../../app/providers/MapProvider';
 import { personalRowRoi } from './model/personalRows';
+import { defaultSaveTitle, useSaveResult } from './model/saveResult';
+import { SaveResultView } from './ui/SaveResult.view';
 import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
@@ -72,6 +74,7 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
     setParams({ fromVersionId: from.id, toVersionId: to.id });
   }, [versions.data, fromVersionId, toVersionId, setParams]);
   const pick = usePickTarget((to) => setParams({ to }));
+  const saver = useSaveResult(a.result);
   // A served copy missing the band falls back to the code copy rather than blanking the page.
   const dem = attributeOf(useDictionary(), 'dem', '1') ?? attributeOf(DICTIONARY, 'dem', '1')!;
   const availability = Object.fromEntries(
@@ -121,6 +124,12 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
         return roiOf ? <UseAsRoiButton roi={roiOf} label={row.name ?? 'đối tượng'} /> : null;
       }}
       onClear={a.clear}
+      saveAction={saver.canSave ? (
+        <SaveResultView
+          count={saver.count} maps={saver.maps} defaultTitle={defaultSaveTitle(a.result, a.resultRoiLabel)}
+          saving={saver.saving} error={saver.error} onSave={saver.save}
+        />
+      ) : null}
     />
     ),
   } : null;
