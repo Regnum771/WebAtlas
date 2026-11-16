@@ -100,3 +100,15 @@ describe('showResults', () => {
     expect(layer.getSource().getFeatures()).toHaveLength(0);
   });
 });
+
+describe('toned results', () => {
+  it('each tone has its own fill from the sequential ramp, and out-of-range tones clamp', async () => {
+    const { toneStyle, TONE_HEX } = await import('./highlightLayer');
+    expect(TONE_HEX).toHaveLength(5);
+    const fills = [0, 1, 2, 3, 4].map((t) => String(toneStyle(t).getFill()?.getColor()));
+    expect(new Set(fills).size).toBe(5);
+    expect(toneStyle(9)).toBe(toneStyle(4));
+    expect(toneStyle(-1)).toBe(toneStyle(0));
+    expect(toneStyle(3).getText()).toBeNull();
+  });
+});

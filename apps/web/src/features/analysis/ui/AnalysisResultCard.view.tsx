@@ -4,6 +4,9 @@ import { Button } from '../../../shared/ui/Button';
 import { Message } from '../../../shared/ui/Message';
 import { ANALYSIS_TOOL_LABELS } from '../model/tools';
 import { ProfileChartView } from './ProfileChart.view';
+import { ResultBarsView } from './ResultBars.view';
+import { ResultLegendView } from './ResultLegend.view';
+import { ResultTableView } from './ResultTable.view';
 
 const ELEVATION_SUFFIX = ' (m)';
 
@@ -47,6 +50,11 @@ export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onC
         </tbody>
       </table>
       {result.profile && <ProfileChartView profile={result.profile} elevation={elevation} source={result.attribution} />}
+      {result.legend && <ResultLegendView legend={result.legend} />}
+      {result.table && result.chart && (
+        <ResultBarsView chart={result.chart} table={result.table} source={result.attribution ?? 'Tính từ dữ liệu WebATLAS'} />
+      )}
+      {result.table && !result.chart && <ResultTableView table={result.table} caption={ANALYSIS_TOOL_LABELS[result.op]} />}
       {result.rows && result.rows.length > 0 && (
         <ul className="m-0 flex max-h-[220px] list-none flex-col overflow-y-auto rounded-md border border-solid border-line p-0">
           {result.rows.map((row, i) => (
