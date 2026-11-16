@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { SquareDashed, Sigma, TrendingUp, LocateFixed } from 'lucide-react';
+import { SquareDashed, Sigma, TrendingUp, LocateFixed, Landmark, Hexagon, Tags, History, House, Target, MoveHorizontal } from 'lucide-react';
 import { Button } from '../../../shared/ui/Button';
 import { ToolSection } from '../../../shared/ui/ToolSection';
 import type { Availability, RoiTool } from '../../roi/model/toolAvailability';
@@ -10,6 +10,13 @@ const ICONS: Record<RoiTool, ReactNode> = {
   zonal_elevation: <Sigma size={16} aria-hidden="true" />,
   elevation_profile: <TrendingUp size={16} aria-hidden="true" />,
   nearest: <LocateFixed size={16} aria-hidden="true" />,
+  admin_summary: <Landmark size={16} aria-hidden="true" />,
+  density: <Hexagon size={16} aria-hidden="true" />,
+  enrich: <Tags size={16} aria-hidden="true" />,
+  version_changes: <History size={16} aria-hidden="true" />,
+  nearest_facility: <House size={16} aria-hidden="true" />,
+  rings: <Target size={16} aria-hidden="true" />,
+  distance: <MoveHorizontal size={16} aria-hidden="true" />,
 };
 
 const NO_REGION = 'Vẽ hoặc chọn một vùng trước.';

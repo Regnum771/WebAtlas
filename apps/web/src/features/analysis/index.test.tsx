@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ResolvedRoi } from '@webatlas/shared';
 
 vi.mock('../dictionary', async () => {
@@ -7,6 +8,8 @@ vi.mock('../dictionary', async () => {
   return { useDictionary: () => shared.DICTIONARY };
 });
 vi.mock('../map/model/useMapCommands', () => ({ useMapCommands: () => vi.fn() }));
+vi.mock('../../entities/session/model/session.store', () => ({ useSession: () => ({ status: 'anonymous' }) }));
+vi.mock('../../app/providers/MapProvider', () => ({ useMapContext: () => ({ map: null }) }));
 
 import { useAnalysisTools } from './index';
 import { getRoiState, resetRoiStore, setRoi, setRoiResolver } from '../roi/model/roi.store';
@@ -17,9 +20,12 @@ const line: ResolvedRoi = {
   display: { type: 'LineString', coordinates: [[108, 15], [108.1, 15.1]] }, bbox: [108, 15, 108.1, 15.1], centroid: [108.05, 15.05],
 };
 
-function Harness() {
+function Tools() {
   const { buttons, panel } = useAnalysisTools();
   return <>{buttons}{panel}</>;
+}
+function Harness() {
+  return <QueryClientProvider client={new QueryClient()}><Tools /></QueryClientProvider>;
 }
 
 describe('useAnalysisTools', () => {

@@ -2,10 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEFAULT_PARAMS } from '../model/tools';
+import { officialOptions } from '../model/layerOptions';
 import { AnalysisParamsView, type AnalysisParamsViewProps } from './AnalysisParams.view';
 
+const LAYERS = { official: officialOptions(), personal: [] };
 const props = (over: Partial<AnalysisParamsViewProps> = {}): AnalysisParamsViewProps => ({
-  tool: 'nearest', roiLabel: 'Sông Thu Bồn', params: DEFAULT_PARAMS, status: 'params', error: null,
+  tool: 'nearest', roiLabel: 'Sông Thu Bồn', params: DEFAULT_PARAMS, status: 'params', error: null, layers: LAYERS,
   onParams: vi.fn(), onRun: vi.fn(), onCancel: vi.fn(), ...over,
 });
 
@@ -41,19 +43,21 @@ describe('AnalysisParamsView', () => {
   });
 
   it('cannot run Chọn trong vùng with no layer chosen', () => {
-    render(<AnalysisParamsView {...props({ tool: 'select_within', params: { ...DEFAULT_PARAMS, layerKeys: [] } })} />);
+    render(<AnalysisParamsView {...props({ tool: 'select_within', params: { ...DEFAULT_PARAMS, layers: [] } })} />);
     expect(screen.getByRole('button', { name: 'Chạy' })).toBeDisabled();
   });
 
   it('Chọn trong vùng lists the layers as checkboxes and toggles one', async () => {
     const p = props({ tool: 'select_within' });
     render(<AnalysisParamsView {...p} />);
-    const dams = screen.getByRole('checkbox', { name: 'Đập & hồ chứa' });
+    const dams = screen.getByRole('checkbox', { name: 'Đập & Hồ chứa' });
     expect(dams).toBeChecked();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Sông ngòi' }));
-    expect(p.onParams).toHaveBeenCalledWith({ layerKeys: ['dams', 'rivers'] });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mạng lưới sông ngòi' }));
+    expect(p.onParams).toHaveBeenCalledWith({
+      layers: [{ kind: 'official', layerKey: 'dams' }, { kind: 'official', layerKey: 'rivers' }],
+    });
     await userEvent.click(dams);
-    expect(p.onParams).toHaveBeenLastCalledWith({ layerKeys: [] });
+    expect(p.onParams).toHaveBeenLastCalledWith({ layers: [] });
   });
 
   it('Gần nhất picks its layer from a list and keeps the count bounds', async () => {
@@ -61,8 +65,8 @@ describe('AnalysisParamsView', () => {
     render(<AnalysisParamsView {...p} />);
     screen.getByRole('combobox', { name: 'Lớp' }).focus();
     await userEvent.keyboard('{ArrowDown}');
-    await userEvent.click(await screen.findByRole('option', { name: 'Hồ' }));
-    expect(p.onParams).toHaveBeenCalledWith({ layerKey: 'lakes' });
+    await userEvent.click(await screen.findByRole('option', { name: 'Hồ & Hồ chứa' }));
+    expect(p.onParams).toHaveBeenCalledWith({ layer: { kind: 'official', layerKey: 'lakes' }, field: null });
     const k = screen.getByRole('spinbutton', { name: 'Số đối tượng' });
     expect(k).toHaveAttribute('min', '1');
     expect(k).toHaveAttribute('max', '25');

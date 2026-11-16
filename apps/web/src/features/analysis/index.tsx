@@ -7,6 +7,10 @@ import { useRoi } from '../roi/model/roi.store';
 import { ROI_TOOLS, toolAvailability, type Availability, type RoiTool } from '../roi/model/toolAvailability';
 import { useAnalysis } from './model/useAnalysis';
 import { takeAnalysisRequest, useAnalysisRequest } from './model/request.store';
+import { useLayerOptions } from './model/layerOptions';
+import { usePickTarget } from './model/pickTarget';
+import { listLayerVersions } from './api/analysis.api';
+import { useQuery } from '@tanstack/react-query';
 import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
@@ -42,6 +46,28 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
     open(tool);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-analysis-tool="${tool}"]`)?.focus());
   }, [requested, open]);
+  const layerOptions = useLayerOptions();
+  // Thay đổi giữa hai phiên bản: the chosen layer's versions, fetched while its form is open, and
+  // by default the active version and the one before it.
+  const versionKey = a.params.versionLayerKey;
+  const versions = useQuery({
+    queryKey: ['analysis', 'versions', versionKey],
+    queryFn: () => listLayerVersions(versionKey),
+    enabled: a.active === 'version_changes',
+    staleTime: 60_000,
+  });
+  const versionsFor = a.active === 'version_changes' ? (versions.data ?? null) : null;
+  const { setParams } = a;
+  const { fromVersionId, toVersionId } = a.params;
+  useEffect(() => {
+    const list = versions.data;
+    if (!list || list.length < 2 || fromVersionId || toVersionId) return;
+    const activeIdx = Math.max(0, list.findIndex((v) => v.isActive));
+    const to = list[activeIdx];
+    const from = list[activeIdx + 1] ?? list.find((v) => v.id !== to.id)!;
+    setParams({ fromVersionId: from.id, toVersionId: to.id });
+  }, [versions.data, fromVersionId, toVersionId, setParams]);
+  const pick = usePickTarget((to) => setParams({ to }));
   // A served copy missing the band falls back to the code copy rather than blanking the page.
   const dem = attributeOf(useDictionary(), 'dem', '1') ?? attributeOf(DICTIONARY, 'dem', '1')!;
   const availability = Object.fromEntries(
@@ -54,6 +80,7 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   const panel = a.active ? (
     <AnalysisParamsView
       tool={a.active} roiLabel={roi.resolved?.label ?? null} params={a.params} status={a.status} error={a.error}
+      layers={layerOptions} versions={versionsFor} picking={pick.picking} onPick={pick.picking ? pick.cancel : pick.start}
       onParams={a.setParams} onRun={() => void a.execute()} onCancel={a.cancel}
     />
   ) : a.result ? (

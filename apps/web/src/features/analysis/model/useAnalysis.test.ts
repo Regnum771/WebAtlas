@@ -34,7 +34,7 @@ describe('useAnalysis', () => {
     act(() => hook.result.current.open('select_within'));
     expect(hook.result.current.status).toBe('params');
     await act(async () => hook.result.current.execute());
-    expect(deps.fetchResult).toHaveBeenCalledWith('select_within', { roi, layerKeys: ['dams'] });
+    expect(deps.fetchResult).toHaveBeenCalledWith('select_within', { roi, layers: [{ kind: 'official', layerKey: 'dams' }] });
     expect(deps.run).toHaveBeenCalledWith({ kind: 'showGeometries', items: RESULT.geometries, fit: true });
     expect(hook.result.current.result).toBe(RESULT);
     expect(hook.result.current.resultRoiLabel).toBe('Tỉnh Đắk Lắk');
