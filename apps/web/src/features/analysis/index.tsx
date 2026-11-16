@@ -6,7 +6,7 @@ import { useMapCommands } from '../map/model/useMapCommands';
 import { useRoi } from '../roi/model/roi.store';
 import { ROI_TOOLS, toolAvailability, type Availability, type RoiTool } from '../roi/model/toolAvailability';
 import { useAnalysis } from './model/useAnalysis';
-import { AnalysisButtonsView } from './ui/AnalysisButtons.view';
+import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
 import { AnalysisResultCardView } from './ui/AnalysisResultCard.view';
@@ -36,7 +36,7 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
   ) as Record<RoiTool, Availability>;
 
   const buttons = (
-    <AnalysisButtonsView active={a.active} availability={availability} hasRegion={roi.resolved !== null} onOpen={a.open} />
+    <AnalysisMenuView active={a.active} availability={availability} hasRegion={roi.resolved !== null} onOpen={a.open} />
   );
   const panel = a.active ? (
     <AnalysisParamsView

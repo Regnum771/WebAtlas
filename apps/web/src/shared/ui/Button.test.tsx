@@ -19,6 +19,17 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('an aria-disabled button stays focusable, is not busy, and ignores a press', async () => {
+    const onClick = vi.fn();
+    render(<Button aria-disabled onClick={onClick}>Gần nhất</Button>);
+    const b = screen.getByRole('button', { name: 'Gần nhất' });
+    expect(b).toHaveAttribute('aria-disabled', 'true');
+    expect(b).not.toHaveAttribute('aria-busy');
+    expect(b).not.toBeDisabled();
+    await userEvent.click(b);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('a busy submit button does not submit its form', async () => {
     const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
     render(

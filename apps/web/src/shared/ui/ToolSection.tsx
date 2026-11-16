@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { cn } from '../lib/utils';
 
 export interface ToolSectionProps {
   /** The visible heading. Without one, `label` names the group for assistive technology. */
@@ -23,7 +24,7 @@ export function ToolSection({ title, label, actions, children, className }: Tool
       {actions && <ToolActions>{actions}</ToolActions>}
     </>
   );
-  const cls = `flex flex-col gap-gap${className ? ` ${className}` : ''}`;
+  const cls = cn('flex flex-col gap-gap', className);
   // A group, not a section: a named section is a landmark, and a menu should not add landmarks.
   if (title) return <div role="group" aria-labelledby={headingId} className={cls}>{body}</div>;
   return label ? <div role="group" aria-label={label} className={cls}>{body}</div> : <div className={cls}>{body}</div>;

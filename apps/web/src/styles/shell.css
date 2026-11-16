@@ -147,22 +147,8 @@
 
 
 
-/* An analysis tool and, when it cannot run, the reason beside it. */
-.analysis-tool {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
-.analysis-tool > .btn {
-  flex: none;
-}
 
-.analysis-tool-reason {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-}
 
 /* Region status, the first block of the Vùng phân tích menu. */
 .roi-status {
