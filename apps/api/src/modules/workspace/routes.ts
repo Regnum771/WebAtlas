@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAdmin } from '../../authz/assert';
 import {
-  addFeature, adminSummary, addLayer, addShare, copyMap, createExport, createImport, createMap, createUpload, deleteJob,
+  addFeature, adminSummary, saveFromFeatures, addLayer, addShare, copyMap, createExport, createImport, createMap, createUpload, deleteJob,
   deleteMap, deleteUpload, downloadJob, getJob, getMap, getRaster, getUpload, listFeatures, listJobs, listMaps, listShares, listShareTargets,
   listUploads, previewExport, queryLayer, removeFeature, removeLayer, removeShare, updateFeature, updateLayer, updateMap,
 } from './controller';
@@ -21,6 +21,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   const signedIn = { preHandler: [app.authenticate] };
   app.get('/maps', signedIn, listMaps);
   app.post('/maps', signedIn, createMap);
+  app.post('/maps/from-features', signedIn, saveFromFeatures);
   app.get('/maps/:mapId', signedIn, getMap);
   app.patch('/maps/:mapId', signedIn, updateMap);
   app.delete('/maps/:mapId', signedIn, deleteMap);

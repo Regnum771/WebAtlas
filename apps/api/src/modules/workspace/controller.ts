@@ -16,7 +16,9 @@ import {
   EditCopyFeatureParams, EditCopyFeaturesQuery, ExportBody, ExportPreviewQuery, FeatureParams, FeaturesQuery, FileIdParams,
   ImportBody, JobIdParams, JobsQuery, LayerParams, LayerQueryBody, MapIdParams, RemoveBody, ShareParams, ShareTargetsQuery,
   UpdateFeatureBody, UpdateLayerBody, UpdateMapBody,
+  FromFeaturesBody,
 } from './schemas';
+import { saveFeatures } from './fromFeatures';
 import { adminSummary as adminSummaryQuery } from './cleanup';
 import { rastersService, sendRaster } from './rasters';
 import { sharingService } from './sharing';
@@ -50,6 +52,11 @@ export async function createMap(req: FastifyRequest, reply: FastifyReply) {
   const body = validate(CreateMapBody, req.body);
   const map = await mapsService(req.server.pg).create(userOf(req), body);
   reply.code(201).send({ map });
+}
+
+export async function saveFromFeatures(req: FastifyRequest, reply: FastifyReply) {
+  const body = validate(FromFeaturesBody, req.body);
+  reply.code(201).send(await saveFeatures(req.server.pg, userOf(req), body as Parameters<typeof saveFeatures>[2]));
 }
 
 export async function getMap(req: FastifyRequest, reply: FastifyReply) {

@@ -224,3 +224,17 @@ export const ExportPreviewQuery = z.object({
 
 export const JobIdParams = z.object({ jobId: z.string().uuid() });
 export const JobsQuery = z.object({ mapId: z.string().uuid().optional() });
+
+/** POST /maps/from-features: an analysis result saved to Bản của tôi. */
+export const FromFeaturesBody = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    mapId: z.string().uuid().optional(),
+    expectedRevision: z.number().int().min(0).optional(),
+    features: z.array(z.object({
+      type: z.literal('Feature').optional(),
+      geometry: z.object({ type: z.string(), coordinates: z.unknown() }).passthrough(),
+      properties: z.record(z.unknown()).nullable().optional(),
+    })).min(1).max(2000, 'Tối đa 2.000 đối tượng mỗi lần lưu.'),
+  })
+  .refine((b) => b.mapId === undefined || b.expectedRevision !== undefined, 'Lưu vào bản đồ có sẵn cần expectedRevision');

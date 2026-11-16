@@ -538,3 +538,54 @@ describe('F2 and F4: nearest facility and distance', () => {
     expect((await analyse(S, 'distance', { roi: ROI, to })).statusCode).toBe(404);
   });
 });
+
+describe('saving a result to Bản của tôi (A-7)', () => {
+  const save = async (who: string, body: Record<string, unknown>) => app.inject({
+    method: 'POST', url: '/api/workspace/maps/from-features',
+    headers: { authorization: `Bearer ${await tokenFor(who)}` }, remoteAddress: ADDRESS[who], payload: body,
+  });
+  const revisionOf = async (id: string) => (await getPool().query<{ revision: number }>(`SELECT revision FROM workspace.maps WHERE id = $1`, [id])).rows[0].revision;
+  const features = [
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [108.01, 16.01] }, properties: { label: 'A', value: 3 } },
+    { type: 'Feature', geometry: { type: 'LineString', coordinates: [[108, 16], [108.1, 16]] }, properties: { label: '1 km' } },
+    { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[108, 16], [108.1, 16], [108.1, 16.1], [108, 16]]] }, properties: { label: '0–1 km', tone: 4 } },
+  ];
+
+  it('mixed kinds make a new map with three layers, with fields from the properties', async () => {
+    const res = await save(O, { title: 'Vùng đệm — Hình vẽ', features });
+    expect(res.statusCode, res.body).toBe(201);
+    const { mapId: newMap, layerIds } = res.json();
+    expect(layerIds).toHaveLength(3);
+    const { rows } = await getPool().query<{ title: string; geometry_type: string; fields: { name: string; type: string }[]; n: number }>(
+      `SELECT l.title, l.geometry_type, l.fields, (SELECT count(*)::int FROM workspace.features f WHERE f.layer_id = l.id) AS n
+         FROM workspace.map_layers l WHERE l.map_id = $1 ORDER BY l.position`, [newMap]
+    );
+    expect(rows.map((r) => [r.title, r.geometry_type, r.n])).toEqual([
+      ['Vùng đệm — Hình vẽ · Điểm', 'point', 1], ['Vùng đệm — Hình vẽ · Đường', 'line', 1], ['Vùng đệm — Hình vẽ · Vùng', 'polygon', 1],
+    ]);
+    expect(rows[0].fields).toEqual([{ name: 'label', type: 'text' }, { name: 'value', type: 'number' }]);
+  });
+
+  it("into an existing map: someone else's is 404, a stale revision 409", async () => {
+    const theirs = await save(S, { title: 'x', mapId, expectedRevision: await revisionOf(mapId), features });
+    expect(theirs.statusCode).toBe(404);
+    const stale = await save(O, { title: 'x', mapId, expectedRevision: (await revisionOf(mapId)) - 1, features });
+    expect(stale.statusCode).toBe(409);
+    const ok = await save(O, { title: 'Lưu thêm', mapId, expectedRevision: await revisionOf(mapId), features: features.slice(0, 1) });
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect(ok.json().mapId).toBe(mapId);
+  });
+
+  it('more than 2,000 features, or an invalid geometry, writes nothing', async () => {
+    const before = (await getPool().query<{ n: number }>(`SELECT count(*)::int AS n FROM workspace.maps WHERE owner_id = $1`, [ids.get(O)])).rows[0].n;
+    const many = Array.from({ length: 2001 }, () => features[0]);
+    expect((await save(O, { title: 'Nhiều', features: many })).statusCode).toBe(400);
+    const bowtie = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[108, 16], [108.1, 16.1], [108.1, 16], [108, 16.1], [108, 16]]] }, properties: {} };
+    const res = await save(O, { title: 'Sai', features: [features[0], bowtie] });
+    // 422, as for a drawn feature with a bad shape (GeometryError).
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.message).toBe('Đối tượng thứ 2 có hình không hợp lệ.');
+    const after = (await getPool().query<{ n: number }>(`SELECT count(*)::int AS n FROM workspace.maps WHERE owner_id = $1`, [ids.get(O)])).rows[0].n;
+    expect(after).toBe(before);
+  });
+});
