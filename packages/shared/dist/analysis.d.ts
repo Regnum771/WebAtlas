@@ -4,7 +4,7 @@
  */
 import type { EditableLayerKey } from './index.js';
 import type { ResultGeometry } from './map-commands.js';
-export declare const ANALYSIS_OPS: readonly ["buffer", "select_within", "nearest", "elevation_profile", "zonal_elevation", "admin_summary", "density", "enrich", "version_changes", "nearest_facility", "rings", "distance"];
+export declare const ANALYSIS_OPS: readonly ["buffer", "select_within", "nearest", "elevation_profile", "zonal_elevation", "admin_summary", "density", "enrich", "version_changes", "nearest_facility", "rings", "distance", "raster_stats", "slope_aspect"];
 export type AnalysisOp = (typeof ANALYSIS_OPS)[number];
 /** A layer an analysis reads: one of the 8 official layers, or a vector layer of a personal map. */
 export type LayerRef = {
@@ -14,6 +14,15 @@ export type LayerRef = {
     kind: 'personal';
     mapId: string;
     layerId: string;
+};
+/** A raster an analysis reads: a single-band raster of a personal map, or a terrain raster. */
+export type RasterRef = {
+    kind: 'personal';
+    mapId: string;
+    layerId: string;
+} | {
+    kind: 'terrain';
+    name: 'dem' | 'slope' | 'aspect';
 };
 /** A sequential class, 0 lightest to 4 darkest, for choropleth results. */
 export type Tone = 0 | 1 | 2 | 3 | 4;

@@ -15,6 +15,8 @@ export const ANALYSIS_TOOL_LABELS: Record<AnalysisOp, string> = {
   nearest_facility: 'Cơ sở gần nhất',
   rings: 'Vùng đệm nhiều vòng',
   distance: 'Khoảng cách',
+  raster_stats: 'Thống kê raster',
+  slope_aspect: 'Độ dốc và hướng dốc',
 };
 
 /** The "to" of Khoảng cách, picked on the map: a point, an official feature, or a personal one. */
