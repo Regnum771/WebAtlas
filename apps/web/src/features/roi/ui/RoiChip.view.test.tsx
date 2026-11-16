@@ -69,18 +69,11 @@ describe('RoiChipView — the five states (U-3)', () => {
 });
 
 describe('RoiChipView — inside the Vùng phân tích menu', () => {
-  it('is a plain status block, not a floating pill', () => {
+  it('is a status block whose actions are quiet buttons', () => {
     render(<RoiChipView state={ready} {...handlers()} />);
-    const block = screen.getByRole('status');
-    expect(block).toHaveClass('roi-status');
-    expect(block).not.toHaveClass('roi-chip');
-    expect(block).not.toHaveClass('glass-panel');
-  });
-
-  it('draws its text buttons as links', () => {
-    render(<RoiChipView state={ready} {...handlers()} />);
-    expect(screen.getByRole('button', { name: 'Bán kính' })).toHaveClass('link');
-    expect(screen.getByRole('button', { name: 'Bỏ vùng phân tích' })).toHaveClass('link');
+    expect(screen.getByRole('status')).toHaveTextContent('Vùng phân tích:');
+    expect(screen.getByRole('button', { name: 'Bán kính' })).toHaveAttribute('data-variant', 'quiet');
+    expect(screen.getByRole('button', { name: 'Bỏ vùng phân tích' })).toHaveAttribute('data-variant', 'quiet');
   });
 
   it('Esc in the radius editor closes the editor only, not the menu around it', async () => {

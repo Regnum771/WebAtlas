@@ -695,19 +695,6 @@ body {
   .print-sheet { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; padding: 0; }
 }
 
-/* Region of interest, outside the tool menu: the popup's candidates and the
-   "use as region" button. The region status itself is .roi-status in shell.css;
-   .roi-chip-muted stays for RoiCandidates.view. */
-.roi-chip-muted { color: var(--ink-2); }
-
-.use-as-roi { background: none; border: 1px solid var(--ink); color: var(--ink); border-radius: var(--radius);
-  padding: 0 6px; margin-left: 6px; font-size: var(--text-xs); cursor: pointer; }
-.roi-candidates { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 6px; font-size: var(--text-xs); }
-.roi-candidates-title { color: var(--ink-2); margin-bottom: 4px; }
-.roi-candidates ul { list-style: none; margin: 0; padding: 0; }
-.roi-candidate { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }
-.roi-candidate button { background: none; border: none; color: var(--ink); cursor: pointer; font: inherit; }
-
 /* Access groups: unit picker and form fieldsets */
 
 /* Bản của tôi: personal maps section of the side panel. */

@@ -60,6 +60,8 @@
 @source "../features/analysis/ui";
 @source not "../features/analysis/ui/**/*.test.*";
 @source "../features/analysis/index.tsx";
+@source "../features/roi/ui";
+@source not "../features/roi/ui/**/*.test.*";
 @source "../features/add-data/index.tsx";
 @source "../features/add-data/ui/AddWmsForm.view.tsx";
 @source "../features/catalogue/ui/CatalogueLayersSection.view.tsx";

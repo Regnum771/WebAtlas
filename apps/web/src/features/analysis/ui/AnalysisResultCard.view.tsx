@@ -40,7 +40,7 @@ export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onC
             return (
               <tr key={k} className="h-control-sm border-0 border-b border-solid border-line-3">
                 <th scope="row" className="pr-2 text-left font-normal text-ink-2">{isElevation ? k.slice(0, -ELEVATION_SUFFIX.length) : k}</th>
-                <td className="text-right font-num text-num">{isElevation ? formatValue(elevation, v) : String(v)}</td>
+                <td className={typeof v === 'number' ? 'text-right font-num text-num' : 'text-right'}>{isElevation ? formatValue(elevation, v) : String(v)}</td>
               </tr>
             );
           })}
