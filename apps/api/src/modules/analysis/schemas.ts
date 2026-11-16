@@ -129,3 +129,21 @@ export const VersionChangesInput = z.object({
   toVersionId: z.string().uuid('Mã phiên bản không hợp lệ'),
 });
 export type VersionChangesInput = z.infer<typeof VersionChangesInput>;
+
+export const NearestFacilityInput = z.object({
+  roi: RoiSchema,
+  target: z.union([z.object({ kind: z.literal('shelters') }), LayerRefSchema]),
+  k: z.number().int().min(1).max(25).default(5),
+});
+export type NearestFacilityInput = z.infer<typeof NearestFacilityInput>;
+
+const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+export const DistanceInput = z.object({
+  roi: RoiSchema,
+  to: z.union([
+    z.object({ point: lonLat }),
+    z.object({ feature: FeatureRef }),
+    z.object({ personalFeature: z.object({ mapId: z.string().uuid(), layerId: z.string().uuid(), featureId: z.string().min(1).max(40) }) }),
+  ]),
+});
+export type DistanceInput = z.infer<typeof DistanceInput>;

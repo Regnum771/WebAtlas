@@ -413,7 +413,7 @@ describe('E5: version_changes and the version list', () => {
   // activated, so the _active views and the map do not see it.
   let version: string;
   let active: string;
-  let a: { name: string; lon: number; lat: number };
+  let a: { id: string; name: string; lon: number; lat: number };
   beforeAll(async () => {
     const pool = getPool();
     ({ rows: [{ id: active }] } = await pool.query<{ id: string }>(`SELECT id FROM app.dataset_versions WHERE layer_key = 'dams' AND is_active`));
@@ -492,5 +492,49 @@ describe('E5: version_changes and the version list', () => {
     const { rows: drafts } = await getPool().query<{ id: string }>(`SELECT id FROM app.dataset_versions WHERE layer_key = 'dams' AND draft_status IS NOT NULL`);
     for (const d of drafts) expect(listed).not.toContain(d.id);
     expect((await app.inject({ method: 'GET', url: '/api/layers/nope/versions', remoteAddress: ADDRESS.anon })).statusCode).toBe(400);
+  });
+});
+
+describe('F2 and F4: nearest facility and distance', () => {
+  it('finds the nearest shelters with distance and bearing', async () => {
+    const { rows: [s] } = await getPool().query<{ lon: number; lat: number }>(`SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat FROM scenario.shelter ORDER BY id LIMIT 1`);
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [s.lon + 0.01, s.lat] } };
+    const res = await analyse('anon', 'nearest_facility', { roi, target: { kind: 'shelters' }, k: 3 });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.table.rows).toHaveLength(3);
+    const { rows: [want] } = await getPool().query<{ name: string; km: number; deg: number }>(
+      `WITH o AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326) AS p)
+       SELECT s.name, ST_Distance(s.geom::geography, o.p::geography) / 1000 AS km, degrees(ST_Azimuth(o.p, s.geom)) AS deg
+         FROM scenario.shelter s, o ORDER BY ST_Distance(s.geom::geography, o.p::geography) LIMIT 1`,
+      [s.lon + 0.01, s.lat]
+    );
+    expect(r.table.rows[0].name).toBe(want.name);
+    expect(r.table.rows[0].km).toBeCloseTo(want.km, 1);
+    const names = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
+    expect(r.table.rows[0].bearing).toBe(names[Math.round(want.deg / 45) % 8]);
+    expect(r.geometries.filter((g: { role: string }) => g.role === 'result')).toHaveLength(3);
+  });
+
+  it('point to point matches the geodesic distance; inside a polygon is 0', async () => {
+    const roi = { source: 'drawn', geometry: { type: 'Point', coordinates: [108, 16] } };
+    const res = await analyse('anon', 'distance', { roi, to: { point: [108.1, 16] } });
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows: [want] } = await getPool().query<{ km: number }>(
+      `SELECT ST_Distance(ST_SetSRID(ST_MakePoint(108, 16), 4326)::geography, ST_SetSRID(ST_MakePoint(108.1, 16), 4326)::geography) / 1000 AS km`
+    );
+    expect(res.json().summary['Khoảng cách (km)']).toBeCloseTo(want.km, 2);
+    const inside = await analyse('anon', 'distance', { roi: ROI, to: { point: [108.05, 16.05] } });
+    expect(inside.json().summary['Khoảng cách (km)']).toBe(0);
+  });
+
+  it('to an official feature, and to a personal one only for those who may read it', async () => {
+    const { rows: [dam] } = await getPool().query<{ id: string }>(`SELECT id FROM water.dams_active WHERE geom IS NOT NULL ORDER BY id LIMIT 1`);
+    const ok = await analyse('anon', 'distance', { roi: ROI, to: { feature: { layerKey: 'dams', featureId: dam.id } } });
+    expect(ok.statusCode, ok.body).toBe(200);
+    const { rows: [f] } = await getPool().query<{ id: string }>(`SELECT id::text AS id FROM workspace.features WHERE layer_id = $1 LIMIT 1`, [pointsLayer]);
+    const to = { personalFeature: { mapId, layerId: pointsLayer, featureId: f.id } };
+    expect((await analyse(O, 'distance', { roi: ROI, to })).statusCode).toBe(200);
+    expect((await analyse(S, 'distance', { roi: ROI, to })).statusCode).toBe(404);
   });
 });
