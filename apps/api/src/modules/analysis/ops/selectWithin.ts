@@ -82,7 +82,8 @@ export async function selectWithinOp(db: Queryable, input: SelectWithinInput, ct
         : { mapId: ref.mapId, layerId: ref.layerId, featureId: f.featureId };
       highlights.push({
         geometry: f.geometry, role: 'highlight',
-        ...(ref.kind === 'official' ? { layerKey: ref.layerKey, featureId: f.featureId } : {}),
+        // A personal shape carries its feature id (no layerKey), so the browser can match it to its row.
+        ...(ref.kind === 'official' ? { layerKey: ref.layerKey } : {}), featureId: f.featureId,
         ...(f.name ? { label: f.name } : {}),
       });
       if (rows.length < ROW_LIMIT) rows.push({ ...ids, name: f.name, lon: f.lon, lat: f.lat });

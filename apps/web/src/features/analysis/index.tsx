@@ -11,6 +11,9 @@ import { useLayerOptions } from './model/layerOptions';
 import { usePickTarget } from './model/pickTarget';
 import { listLayerVersions } from './api/analysis.api';
 import { useQuery } from '@tanstack/react-query';
+import { fromLonLat } from 'ol/proj';
+import { useMapContext } from '../../app/providers/MapProvider';
+import { personalRowRoi } from './model/personalRows';
 import { AnalysisMenuView } from './ui/AnalysisMenu.view';
 import { AnalysisParamsView } from './ui/AnalysisParams.view';
 import { UseAsRoiButton } from '../roi/ui/UseAsRoiButton';
@@ -33,6 +36,7 @@ export interface AnalysisResultSlot {
  */
 export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; result: AnalysisResultSlot | null } {
   const run = useMapCommands();
+  const { map } = useMapContext();
   const roi = useRoi();
   const a = useAnalysis({ run });
   // A tool asked for from the command palette: open it when the region suits it, otherwise
@@ -99,14 +103,23 @@ export function useAnalysisTools(): { buttons: ReactNode; panel: ReactNode; resu
       elevation={dem}
       roiLabel={a.resultRoiLabel}
       onRow={(row) => {
-        if (row.layerKey && row.featureId && row.lon !== undefined && row.lat !== undefined) {
+        if (row.lon === undefined || row.lat === undefined) return;
+        if (row.layerKey && row.featureId) {
           run({ kind: 'zoomToFeature', layerKey: row.layerKey, featureId: row.featureId, lonLat: [row.lon, row.lat] });
+        } else if (row.mapId && map) {
+          // A personal feature: no official highlight to draw, so the view only flies there.
+          const view = map.getView();
+          view.animate({ center: fromLonLat([row.lon, row.lat]), zoom: Math.max(view.getZoom() ?? 0, 12), duration: 400 });
         }
       }}
-      renderRowAction={(row) =>
-        row.layerKey && row.featureId
-          ? <UseAsRoiButton roi={{ source: 'feature', layerKey: row.layerKey, featureId: row.featureId }} label={row.name ?? 'đối tượng'} />
-          : null}
+      renderRowAction={(row) => {
+        if (row.layerKey && row.featureId) {
+          return <UseAsRoiButton roi={{ source: 'feature', layerKey: row.layerKey, featureId: row.featureId }} label={row.name ?? 'đối tượng'} />;
+        }
+        // A personal row becomes a drawn region from its own shape, so no personal id leaves the browser in a region.
+        const roiOf = personalRowRoi(a.result!, row);
+        return roiOf ? <UseAsRoiButton roi={roiOf} label={row.name ?? 'đối tượng'} /> : null;
+      }}
       onClear={a.clear}
     />
     ),

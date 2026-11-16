@@ -112,7 +112,7 @@ export async function nearestOp(db: Queryable, input: NearestInput, ctx: Analysi
     analysisRows = rows.map((r) => ({ mapId: ref.mapId, layerId: ref.layerId, ...r }));
     // The same drawing as for an official layer, without the official ids on the highlights.
     geometries = nearestGeometries('dams', lon, lat, rows, originLabel)
-      .map(({ layerKey: _k, featureId: _f, ...g }) => g);
+      .map(({ layerKey: _k, ...g }) => g);
   }
   return {
     op: 'nearest',
