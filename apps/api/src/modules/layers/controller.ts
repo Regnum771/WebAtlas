@@ -1,5 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { EDITABLE_LAYER_KEYS } from '@webatlas/shared';
 import { validate } from '../../lib/validate';
 import { featuresService } from './service';
 import { listLayerMetadata } from '../../layers/registry';
@@ -41,6 +42,23 @@ function toFeature(row: FeatureRow) {
 
 export async function getLayers(_req: FastifyRequest, reply: FastifyReply) {
   reply.send({ layers: listLayerMetadata() });
+}
+
+/**
+ * GET /api/layers/:key/versions — public: the newest 50 published-or-ingested versions of a layer,
+ * for picking two to compare (Thay đổi giữa hai phiên bản). Drafts are personal and never listed.
+ */
+export async function listVersions(req: FastifyRequest, reply: FastifyReply) {
+  const { key } = validate(z.object({ key: z.enum(EDITABLE_LAYER_KEYS) }), req.params);
+  const { rows } = await req.server.pg.query(
+    `SELECT id, label, kind, ingested_at AS "createdAt", is_active AS "isActive", feature_count AS "featureCount"
+       FROM app.dataset_versions
+      WHERE layer_key = $1 AND draft_status IS NULL
+      ORDER BY ingested_at DESC, id
+      LIMIT 50`,
+    [key]
+  );
+  reply.send({ versions: rows });
 }
 
 export async function listFeatures(req: FastifyRequest, reply: FastifyReply) {

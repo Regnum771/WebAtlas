@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** Who owns the map's clicks right now: an ROI drawing or the Đo nhanh ruler. */
-export type DrawOwner = 'roi' | 'ruler';
+/** Who owns the map's clicks right now: an ROI drawing, the Đo nhanh ruler, or a one-click pick (Khoảng cách). */
+export type DrawOwner = 'roi' | 'ruler' | 'pick';
 
 export interface DrawFeedback {
   owner: DrawOwner | null;

@@ -291,6 +291,25 @@ describe('MapScreen opens the dock', () => {
   });
 });
 
+describe('MapScreen below 1100 px, where the dock is a drawer', () => {
+  it('the drawer and a tool menu take turns: whichever opened last stays', () => {
+    wide = false;
+    renderScreen();
+    act(() => { openTool('roi'); });
+    act(() => { openDock('analysis'); });
+    expect(getShell()).toMatchObject({ dock: 'forecast', tool: null });
+    act(() => { openTool('measure'); });
+    expect(getShell()).toMatchObject({ dock: null, tool: 'measure' });
+  });
+
+  it('from 1100 px both stay open', () => {
+    renderScreen();
+    act(() => { openTool('roi'); });
+    act(() => { openDock('analysis'); });
+    expect(getShell()).toMatchObject({ dock: 'forecast', tool: 'roi' });
+  });
+});
+
 describe('MapScreen tool group', () => {
   it('offers the reader tools in their stacks, in order, with every menu closed', () => {
     const { container } = renderScreen();

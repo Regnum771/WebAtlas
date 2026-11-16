@@ -15,10 +15,11 @@ const line: ResolvedRoi = {
 const area: ResolvedRoi = { ...line, label: 'Tỉnh Đắk Lắk', kind: 'area', measure: { areaKm2: 896 } };
 
 describe('AnalysisMenuView', () => {
-  it('labels the four tools with text, in menu order, with no Vùng đệm', () => {
+  it('labels every tool with text, in menu order, with no Vùng đệm', () => {
     render(<AnalysisMenuView active={null} availability={availabilityFor(area)} hasRegion onOpen={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Chọn trong vùng', 'Gần nhất', 'Thống kê độ cao', 'Trắc diện độ cao',
+      'Chọn trong vùng', 'Thống kê theo đơn vị hành chính', 'Mật độ', 'Gắn thuộc tính', 'Thay đổi giữa hai phiên bản',
+      'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Trắc diện độ cao',
     ]);
   });
 

@@ -24,7 +24,7 @@ export const selectWithinTool: ToolFactory = (ctx) =>
       runAnalysisTool(ctx, 'select_within', input.layerKeys.length === 1 ? input.layerKeys[0] : null, (db) =>
         selectWithinOp(db, {
           roi: roiFromParts({ feature: { layerKey: input.area.layerKey, featureId: input.area.featureId } }, input.area.radiusKm),
-          layerKeys: input.layerKeys,
-        })
+          layers: input.layerKeys.map((layerKey) => ({ kind: 'official' as const, layerKey })),
+        }, { user: null })
       ),
   });

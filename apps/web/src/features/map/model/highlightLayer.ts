@@ -46,7 +46,31 @@ const ROLE_STYLE: Record<ResultRole, { stroke: Stroke; fill: Fill }> = {
   result: { stroke: new Stroke({ color: '#1d4ed8', width: 2 }), fill: new Fill({ color: 'rgba(37, 99, 235, 0.25)' }) },
 };
 
+/**
+ * The sequential ramp for choropleth results (tokens seq-0…seq-4, validated with the dataviz
+ * validator as an ordinal ramp: tones 1–4 one hue, monotone, light end 2.3:1 on the surface).
+ * Tone 0 means "nothing here" and is allowed to recede toward the map.
+ */
+export const TONE_HEX = ['#FBE7DC', '#EE8A55', '#D9592A', '#A33F17', '#66230A'] as const;
+
+const rgba = (hex: string, a: number) =>
+  `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
+
+/** One style per tone, built once: a choropleth can draw 2,000 cells. */
+const TONE_STYLES = TONE_HEX.map((hex, tone) => new Style({
+  fill: new Fill({ color: rgba(hex, 0.55) }),
+  // An empty cell (tone 0) keeps a faint outline so the grid reads without shouting over the data.
+  stroke: new Stroke({ color: tone === 0 ? rgba(TONE_HEX[1], 0.35) : TONE_HEX[tone], width: 1 }),
+}));
+
+/** A choropleth cell or unit: filled by its tone, with no label (the legend and the table carry the values). */
+export function toneStyle(tone: number): Style {
+  return TONE_STYLES[Math.min(4, Math.max(0, Math.round(tone)))];
+}
+
 const resultStyle = (feature: { get: (key: string) => unknown }) => {
+  const tone = feature.get('tone');
+  if (typeof tone === 'number') return toneStyle(tone);
   const role = (feature.get('role') as ResultRole | undefined) ?? 'result';
   const { stroke, fill } = ROLE_STYLE[role];
   return new Style({
@@ -104,7 +128,7 @@ export function showResults(map: Map, items: ResultGeometry[], fit: boolean): vo
       featureProjection: 'EPSG:3857',
     });
     extend(extent, geometry.getExtent());
-    source.addFeature(new Feature({ geometry, role: item.role, label: item.label ?? '' }));
+    source.addFeature(new Feature({ geometry, role: item.role, label: item.label ?? '', ...(item.tone !== undefined ? { tone: item.tone } : {}) }));
   }
   if (fit && !isEmpty(extent)) {
     map.getView().fit(extent, { padding: [60, 60, 60, 60], maxZoom: 14, duration: 400 });

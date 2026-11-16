@@ -4,6 +4,9 @@ import { Button } from '../../../shared/ui/Button';
 import { Message } from '../../../shared/ui/Message';
 import { ANALYSIS_TOOL_LABELS } from '../model/tools';
 import { ProfileChartView } from './ProfileChart.view';
+import { ResultBarsView } from './ResultBars.view';
+import { ResultLegendView } from './ResultLegend.view';
+import { ResultTableView } from './ResultTable.view';
 
 const ELEVATION_SUFFIX = ' (m)';
 
@@ -15,6 +18,8 @@ export interface AnalysisResultCardViewProps {
   onRow: (row: AnalysisRow) => void;
   onClear: () => void;
   renderRowAction?: (row: AnalysisRow) => ReactNode;
+  /** Lưu vào Bản của tôi, when the reader may save this result. */
+  saveAction?: ReactNode;
 }
 
 /**
@@ -22,7 +27,7 @@ export interface AnalysisResultCardViewProps {
  * the profile chart, the features found (each zooms the map), and the source. Xuất CSV is in the
  * dock's tab row.
  */
-export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onClear, renderRowAction }: AnalysisResultCardViewProps) {
+export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onClear, renderRowAction, saveAction }: AnalysisResultCardViewProps) {
   return (
     <section data-slot="analysis-result" aria-label="Kết quả phân tích" className="flex flex-col gap-3 text-body text-ink">
       <div className="flex items-start justify-between gap-2">
@@ -30,7 +35,10 @@ export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onC
           <h3 className="m-0 text-panel font-semibold">{ANALYSIS_TOOL_LABELS[result.op]}</h3>
           {roiLabel && <p className="m-0 text-label text-ink-2">Kết quả cho: {roiLabel}</p>}
         </div>
-        <Button size="sm" variant="quiet" onClick={onClear}>Xoá kết quả</Button>
+        <div className="flex flex-wrap justify-end gap-1">
+          {saveAction}
+          <Button size="sm" variant="quiet" onClick={onClear}>Xoá kết quả</Button>
+        </div>
       </div>
       <table className="w-full border-collapse">
         <tbody>
@@ -47,6 +55,11 @@ export function AnalysisResultCardView({ result, elevation, roiLabel, onRow, onC
         </tbody>
       </table>
       {result.profile && <ProfileChartView profile={result.profile} elevation={elevation} source={result.attribution} />}
+      {result.legend && <ResultLegendView legend={result.legend} />}
+      {result.table && result.chart && (
+        <ResultBarsView chart={result.chart} table={result.table} source={result.attribution ?? 'Tính từ dữ liệu WebATLAS'} />
+      )}
+      {result.table && !result.chart && <ResultTableView table={result.table} caption={ANALYSIS_TOOL_LABELS[result.op]} />}
       {result.rows && result.rows.length > 0 && (
         <ul className="m-0 flex max-h-[220px] list-none flex-col overflow-y-auto rounded-md border border-solid border-line p-0">
           {result.rows.map((row, i) => (

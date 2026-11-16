@@ -155,7 +155,10 @@ describe('CommandPalette', () => {
     await open();
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Tắt hết lớp', 'In và xuất', 'Trợ lý/',
-      'Phân tích: Chọn trong vùng', 'Phân tích: Gần nhất', 'Phân tích: Thống kê độ cao', 'Phân tích: Trắc diện độ cao',
+      ...[
+        'Chọn trong vùng', 'Thống kê theo đơn vị hành chính', 'Mật độ', 'Gắn thuộc tính', 'Thay đổi giữa hai phiên bản',
+        'Gần nhất', 'Cơ sở gần nhất', 'Vùng đệm nhiều vòng', 'Khoảng cách', 'Thống kê độ cao', 'Trắc diện độ cao',
+      ].map((l) => `Phân tích: ${l}`),
     ]);
     await user.click(screen.getByRole('option', { name: 'Tắt hết lớp' }));
     expect(run.mock.calls.map((c) => c[0])).toEqual([
