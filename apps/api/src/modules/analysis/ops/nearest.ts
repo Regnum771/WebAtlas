@@ -1,9 +1,10 @@
-import type { AnalysisResult, EditableLayerKey, ResultGeometry, Roi } from '@webatlas/shared';
+import type { AnalysisResult, AnalysisRow, EditableLayerKey, LayerRef, ResultGeometry, Roi } from '@webatlas/shared';
 import {
   LAYER_LABELS, POINT_SQL, entityPredicate, layerView, type Queryable,
 } from '../../assistant/tools/data/helpers';
 import { resolveRoi } from '../../roi/resolve';
 import type { NearestInput } from '../schemas';
+import { layerSource, type AnalysisContext } from '../layerSource';
 
 // How many nearest-by-planar-distance candidates to take per requested result before
 // re-ordering by geodesic distance. Planar and geodesic order differ only slightly at this
@@ -62,28 +63,66 @@ export function nearestGeometries(
   ];
 }
 
+/** The k nearest features of a personal layer to a point, by geodesic distance. */
+async function queryNearestPersonal(
+  db: Queryable, ref: LayerRef, ctx: AnalysisContext, q: { lon: number; lat: number; limit: number }
+): Promise<{ label: string; rows: NearestRow[] }> {
+  // $1 lon, $2 lat, $3 limit, $4 over-fetch, then the source's own parameters.
+  const src = await layerSource(db, ref, ctx, 'l', 5);
+  const point = 'ST_SetSRID(ST_MakePoint($1, $2), 4326)';
+  const distanceExpr = `ST_Distance(c.geom::geography, ${point}::geography)`;
+  const { rows } = await db.query<NearestRow>(
+    `WITH ${src.with}
+     SELECT c.id AS "featureId", c.name,
+            ST_X(ST_PointOnSurface(c.geom)) AS lon, ST_Y(ST_PointOnSurface(c.geom)) AS lat,
+            round((${distanceExpr} / 1000)::numeric, 2)::float8 AS "distanceKm"
+       FROM (SELECT id, name, geom FROM l ORDER BY geom <-> ${point} LIMIT $4) c
+      ORDER BY ${distanceExpr}
+      LIMIT $3`,
+    [q.lon, q.lat, q.limit, q.limit * NEAREST_OVERFETCH_FACTOR, ...src.params]
+  );
+  return { label: src.label, rows };
+}
+
 /**
  * Gần nhất measures from the ROI's centroid (D12), so it works for any kind; a point's
  * centroid is the point. The centroid is drawn and named, because for a curved river or
- * an L-shaped area it can fall outside the shape itself.
+ * an L-shaped area it can fall outside the shape itself. Official layers use queryNearest,
+ * shared with the assistant; a personal layer reads through its layer source.
  */
-export async function nearestOp(db: Queryable, input: NearestInput): Promise<AnalysisResult> {
+export async function nearestOp(db: Queryable, input: NearestInput, ctx: AnalysisContext): Promise<AnalysisResult> {
   const { resolved, facts } = await resolveRoi(db, input.roi as Roi);
   const [lon, lat] = resolved.centroid;
-  const excludeId = facts.feature?.layerKey === input.layerKey ? facts.feature.featureId : undefined;
-  const rows = await queryNearest(db, {
-    layerKey: input.layerKey, lon, lat, limit: input.k, ...(excludeId ? { excludeId } : {}),
-  });
+  const ref = input.layer;
   const fromCentroid = resolved.kind !== 'point';
+  const originLabel = fromCentroid ? 'Trọng tâm vùng phân tích' : resolved.label;
+
+  let label: string;
+  let rows: NearestRow[];
+  let analysisRows: AnalysisRow[];
+  let geometries: ResultGeometry[];
+  if (ref.kind === 'official') {
+    const excludeId = facts.feature?.layerKey === ref.layerKey ? facts.feature.featureId : undefined;
+    rows = await queryNearest(db, { layerKey: ref.layerKey, lon, lat, limit: input.k, ...(excludeId ? { excludeId } : {}) });
+    label = LAYER_LABELS[ref.layerKey];
+    analysisRows = rows.map((r) => ({ layerKey: ref.layerKey, ...r }));
+    geometries = nearestGeometries(ref.layerKey, lon, lat, rows, originLabel);
+  } else {
+    ({ label, rows } = await queryNearestPersonal(db, ref, ctx, { lon, lat, limit: input.k }));
+    analysisRows = rows.map((r) => ({ mapId: ref.mapId, layerId: ref.layerId, ...r }));
+    // The same drawing as for an official layer, without the official ids on the highlights.
+    geometries = nearestGeometries('dams', lon, lat, rows, originLabel)
+      .map(({ layerKey: _k, featureId: _f, ...g }) => g);
+  }
   return {
     op: 'nearest',
     summary: {
-      'Lớp': LAYER_LABELS[input.layerKey],
+      'Lớp': label,
       'Tính từ': fromCentroid ? `Trọng tâm của ${resolved.label}` : resolved.label,
       'Số đối tượng': rows.length,
       'Gần nhất (km)': rows[0]?.distanceKm ?? '—',
     },
-    rows: rows.map((r) => ({ layerKey: input.layerKey, ...r })),
-    geometries: nearestGeometries(input.layerKey, lon, lat, rows, fromCentroid ? 'Trọng tâm vùng phân tích' : resolved.label),
+    rows: analysisRows,
+    geometries,
   };
 }

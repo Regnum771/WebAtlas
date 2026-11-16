@@ -5,7 +5,7 @@ import { inTransaction } from '../../lib/transaction';
 import { getLayer, type LayerDef } from '../../layers/registry';
 import type { CurrentUser } from '../../types/fastify';
 import { editCopyQuerySource } from '../layers/repository';
-import { assertCanRead } from './access';
+import { assertCanRead, type Queryable } from './access';
 import { draftOf } from './editCopies';
 import { LAYER_NOT_FOUND, UNSUPPORTED_KIND, type FieldDef } from './freeLayers';
 import { compileQuery, type Column, type LayerQueryBody } from './layerQuery';
@@ -70,7 +70,7 @@ function freeLayerSource(layerId: string): Source {
  * by name character by character. A key is a number column when every non-null value seen is a
  * JSON number; a key with only nulls is text.
  */
-async function inferredColumns(client: PoolClient, layerId: string): Promise<Column[]> {
+export async function inferredColumns(client: Queryable, layerId: string): Promise<Column[]> {
   const { rows } = await client.query<{ name: string; numeric: boolean | null }>(
     `SELECT e.key AS name,
             bool_and(jsonb_typeof(e.value) = 'number') FILTER (WHERE jsonb_typeof(e.value) <> 'null') AS numeric
@@ -96,7 +96,7 @@ function unwrap(schema: ZodTypeAny): ZodTypeAny {
 }
 
 /** An edit copy's columns: the registry's attribute columns, numbers where the schema says so. */
-function editCopyColumns(def: LayerDef): Column[] {
+export function editCopyColumns(def: LayerDef): Column[] {
   const shape = def.attributeSchema.shape as Record<string, ZodTypeAny>;
   return def.attributeColumns.map((name) => ({
     name,

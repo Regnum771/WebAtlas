@@ -1,6 +1,7 @@
 import type { ZodTypeAny } from 'zod';
 import type { AnalysisOp, AnalysisResult } from '@webatlas/shared';
 import type { Queryable } from '../../assistant/tools/data/helpers';
+import type { AnalysisContext } from '../layerSource';
 import { BufferInput, NearestInput, ProfileInput, SelectWithinInput, ZonalInput } from '../schemas';
 import { bufferOp } from './buffer';
 import { elevationProfileOp } from './elevationProfile';
@@ -12,7 +13,9 @@ export interface OpDef {
   schema: ZodTypeAny;
   // Each op's input type is enforced by its own schema at the route.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  run: (db: Queryable, input: any) => Promise<AnalysisResult>;
+  run: (db: Queryable, input: any, ctx: AnalysisContext) => Promise<AnalysisResult>;
+  /** Statement timeout for this op; ANALYSIS_TIMEOUT_MS when absent. */
+  timeoutMs?: number;
 }
 
 /** One entry per op. The HTTP route and the assistant tools both call through here. */

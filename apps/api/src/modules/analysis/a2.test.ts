@@ -1,0 +1,215 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { discardDraft } from '@webatlas/versioning';
+import { runStages } from '@webatlas/versioning/testing';
+import { buildApp } from '../../server';
+import { getPool } from '../../db/pool';
+import { usersRepository } from '../users/repository';
+import { hashPassword } from '../../lib/password';
+
+// A2's analysis tools run for real: personal layer sources and their access rules, and the
+// clipped totals. Users are a2-<who>@webatlas.test, made and removed here (CI seeds none).
+
+const app = buildApp();
+const PW = 'a2-analysis-pass-123';
+const email = (who: string) => `a2-${who}@webatlas.test`;
+const O = email('owner');
+const S = email('stranger');
+const ids = new Map<string, string>();
+const ADDRESS: Record<string, string> = { [O]: '10.0.7.1', [S]: '10.0.7.2', anon: '10.0.7.3' };
+
+const tokens = new Map<string, string>();
+async function tokenFor(who: string) {
+  const cached = tokens.get(who);
+  if (cached) return cached;
+  const res = await app.inject({
+    method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW }, remoteAddress: ADDRESS[who],
+  });
+  expect(res.statusCode).toBe(200);
+  tokens.set(who, res.json().token as string);
+  return tokens.get(who)!;
+}
+
+/** POST /api/analysis/:op as `who` ('anon' sends no token). */
+async function analyse(who: string, op: string, body: Record<string, unknown>) {
+  return app.inject({
+    method: 'POST', url: `/api/analysis/${op}`,
+    headers: who === 'anon' ? {} : { authorization: `Bearer ${await tokenFor(who)}` },
+    remoteAddress: ADDRESS[who],
+    payload: body,
+  });
+}
+
+// The region: a 0.1° square near 108°E 16°N, away from real data being needed.
+const SQUARE = { type: 'Polygon', coordinates: [[[108, 16], [108.1, 16], [108.1, 16.1], [108, 16.1], [108, 16]]] };
+const ROI = { source: 'drawn', geometry: SQUARE };
+
+async function newMap(owner: string, title = 'Bản đồ A2'): Promise<string> {
+  const { rows } = await getPool().query<{ id: string }>(
+    `INSERT INTO workspace.maps (owner_id, title) VALUES ($1, $2) RETURNING id`, [ids.get(owner), title]
+  );
+  return rows[0].id;
+}
+
+/** A free layer with features given as WKT, by SQL. */
+async function freeLayer(mapId: string, title: string, fields: { name: string; type: string }[], features: { wkt: string; properties: Record<string, unknown> }[]) {
+  const pool = getPool();
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO workspace.map_layers (map_id, kind, title, position, geometry_type, fields)
+     VALUES ($1, 'free', $2, (SELECT count(*) FROM workspace.map_layers WHERE map_id = $1), 'point', $3::jsonb)
+     RETURNING id`,
+    [mapId, title, JSON.stringify(fields)]
+  );
+  for (const f of features) {
+    await pool.query(
+      `INSERT INTO workspace.features (layer_id, geom, properties) VALUES ($1, ST_SetSRID(ST_GeomFromText($2), 4326), $3::jsonb)`,
+      [rows[0].id, f.wkt, JSON.stringify(f.properties)]
+    );
+  }
+  return rows[0].id;
+}
+
+async function cleanupUsers() {
+  await getPool().query(`DELETE FROM app.users WHERE email LIKE 'a2-%@webatlas.test'`);
+}
+
+let mapId: string;
+let pointsLayer: string;
+let shapesLayer: string;
+
+beforeAll(async () => {
+  await app.ready();
+  await cleanupUsers();
+  const repo = usersRepository(getPool());
+  for (const who of [O, S]) {
+    const row = await repo.insert({ email: who, password_hash: await hashPassword(PW), full_name: who, role: 'viewer' });
+    ids.set(who, row.id);
+  }
+  mapId = await newMap(O);
+  pointsLayer = await freeLayer(mapId, 'Điểm khảo sát', [{ name: 'ten', type: 'text' }, { name: 'muc_nuoc', type: 'number' }], [
+    { wkt: 'POINT(108.02 16.02)', properties: { ten: 'Trong 1', muc_nuoc: 2.5 } },
+    { wkt: 'POINT(108.05 16.05)', properties: { ten: 'Trong 2', muc_nuoc: 4 } },
+    { wkt: 'POINT(108.3 16.3)', properties: { ten: 'Ngoài', muc_nuoc: 9 } },
+  ]);
+  // A line half inside the square and a polygon a quarter inside it.
+  shapesLayer = await freeLayer(mapId, 'Hình', [{ name: 'ten', type: 'text' }], [
+    { wkt: 'LINESTRING(108.05 16.05, 108.15 16.05)', properties: { ten: 'Kênh' } },
+    { wkt: 'POLYGON((108.05 16.05, 108.15 16.05, 108.15 16.15, 108.05 16.15, 108.05 16.05))', properties: { ten: 'Ô' } },
+  ]);
+});
+
+afterAll(async () => {
+  const pool = getPool();
+  const userIds = [...ids.values()];
+  let drafts: string[] = [];
+  await runStages([
+    async () => {
+      const { rows } = await pool.query<{ id: string }>(
+        `SELECT id FROM app.dataset_versions WHERE ingested_by = ANY($1::uuid[]) AND draft_status IS NOT NULL`, [userIds]
+      );
+      drafts = rows.map((r) => r.id);
+    },
+    () => pool.query(`DELETE FROM workspace.maps WHERE owner_id = ANY($1::uuid[])`, [userIds]),
+    async () => {
+      for (const id of drafts) {
+        const c = await pool.connect();
+        try { await c.query('BEGIN'); await discardDraft(c, id); await c.query('COMMIT'); }
+        finally { await c.query('ROLLBACK').catch(() => {}); c.release(); }
+      }
+    },
+    () => pool.query(`DELETE FROM app.audit_log WHERE user_id = ANY($1::uuid[])`, [userIds]),
+    cleanupUsers,
+    () => app.close(),
+  ]);
+});
+
+const personal = (layerId: string) => ({ kind: 'personal', mapId, layerId });
+
+describe('personal layers as analysis inputs (G2)', () => {
+  it('Chọn trong vùng counts and lists a free layer inside the region', async () => {
+    const res = await analyse(O, 'select_within', { roi: ROI, layers: [personal(pointsLayer)] });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.summary['Bản đồ A2 › Điểm khảo sát']).toBe(2);
+    expect(r.rows.map((x: { name: string }) => x.name).sort()).toEqual(['Trong 1', 'Trong 2']);
+    expect(r.rows[0]).toMatchObject({ mapId, layerId: pointsLayer });
+    expect(r.rows[0].layerKey).toBeUndefined();
+  });
+
+  it('Gần nhất ranks a free layer by distance from the region', async () => {
+    const res = await analyse(O, 'nearest', { roi: { source: 'drawn', geometry: { type: 'Point', coordinates: [108.02, 16.02] } }, layer: personal(pointsLayer), k: 2 });
+    expect(res.statusCode, res.body).toBe(200);
+    const r = res.json();
+    expect(r.rows.map((x: { name: string }) => x.name)).toEqual(['Trong 1', 'Trong 2']);
+    expect(r.rows[0].distanceKm).toBe(0);
+  });
+
+  it('an edit copy reads as its resolved state, the same as the official layer while unchanged', async () => {
+    const res = await app.inject({
+      method: 'POST', url: `/api/workspace/maps/${mapId}/layers`,
+      headers: { authorization: `Bearer ${await tokenFor(O)}` }, remoteAddress: ADDRESS[O],
+      payload: { kind: 'edit_copy', layerKey: 'dams', expectedRevision: (await getPool().query(`SELECT revision FROM workspace.maps WHERE id = $1`, [mapId])).rows[0].revision },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const copyId = res.json().layer.id as string;
+    // Around a real dam, so both sides find something.
+    const { rows: [dam] } = await getPool().query<{ lon: number; lat: number }>(
+      `SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat FROM water.dams_active WHERE geom IS NOT NULL ORDER BY id LIMIT 1`
+    );
+    const box = { source: 'drawn', geometry: { type: 'Point', coordinates: [dam.lon, dam.lat] }, radiusKm: 20 };
+    const official = (await analyse(O, 'select_within', { roi: box, layers: [{ kind: 'official', layerKey: 'dams' }] })).json();
+    const copy = await analyse(O, 'select_within', { roi: box, layers: [personal(copyId)] });
+    expect(copy.statusCode, copy.body).toBe(200);
+    expect(copy.json().summary['Tổng số']).toBe(official.summary['Tổng số']);
+  });
+
+  it('REVIEW FOCUS 1: a stranger, through either op, gets the 404 a missing map gets', async () => {
+    const missing = { kind: 'personal', mapId: randomUUID(), layerId: pointsLayer };
+    for (const [op, make] of [['select_within', (l: unknown) => ({ roi: ROI, layers: [l] })], ['nearest', (l: unknown) => ({ roi: ROI, layer: l })]] as const) {
+      const theirs = await analyse(S, op, make(personal(pointsLayer)));
+      const none = await analyse(S, op, make(missing));
+      expect(theirs.statusCode).toBe(404);
+      expect(theirs.body).toBe(none.body);
+    }
+  });
+
+  it('signed out, a personal layer asks for sign-in; official layers still work', async () => {
+    const res = await analyse('anon', 'select_within', { roi: ROI, layers: [personal(pointsLayer)] });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.message).toBe('Đăng nhập để phân tích lớp cá nhân.');
+    const official = await analyse('anon', 'select_within', { roi: ROI, layerKeys: ['dams'] });
+    expect(official.statusCode).toBe(200);
+  });
+
+  it('a layer that is not vector is refused', async () => {
+    const { rows } = await getPool().query<{ id: string }>(
+      `INSERT INTO workspace.map_layers (map_id, kind, title, position)
+       VALUES ($1, 'annotation', 'Ghi chú', (SELECT count(*) FROM workspace.map_layers WHERE map_id = $1)) RETURNING id`,
+      [mapId]
+    );
+    const res = await analyse(O, 'select_within', { roi: ROI, layers: [personal(rows[0].id)] });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe('Lớp này không phải lớp vector.');
+  });
+});
+
+describe('E1: clipped length and area in Chọn trong vùng', () => {
+  it('reports the length and area inside the region, within 0.5% of PostGIS on the clip', async () => {
+    const res = await analyse(O, 'select_within', { roi: ROI, layers: [personal(shapesLayer)] });
+    expect(res.statusCode, res.body).toBe(200);
+    const s = res.json().summary;
+    const { rows: [want] } = await getPool().query<{ km: number; km2: number; region: number }>(
+      `WITH reg AS (SELECT ST_SetSRID(ST_GeomFromGeoJSON($1), 4326) g)
+       SELECT ST_Length(ST_Intersection(ST_SetSRID('LINESTRING(108.05 16.05, 108.15 16.05)'::geometry, 4326), g)::geography) / 1000 AS km,
+              ST_Area(ST_Intersection(ST_SetSRID('POLYGON((108.05 16.05, 108.15 16.05, 108.15 16.15, 108.05 16.15, 108.05 16.05))'::geometry, 4326), g)::geography) / 1e6 AS km2,
+              ST_Area(g::geography) / 1e6 AS region
+         FROM reg`,
+      [JSON.stringify(SQUARE)]
+    );
+    const km = s['Bản đồ A2 › Hình: chiều dài trong vùng (km)'];
+    const km2 = s['Bản đồ A2 › Hình: diện tích trong vùng (km²)'];
+    expect(Math.abs(km - want.km) / want.km).toBeLessThan(0.005);
+    expect(Math.abs(km2 - want.km2) / want.km2).toBeLessThan(0.005);
+    expect(s['Bản đồ A2 › Hình: tỉ lệ diện tích vùng (%)']).toBeCloseTo((want.km2 / want.region) * 100, 0);
+  });
+});

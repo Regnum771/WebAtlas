@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EDITABLE_LAYER_KEYS, type GeoJsonGeometry } from '@webatlas/shared';
+import { EDITABLE_LAYER_KEYS, type EditableLayerKey, type GeoJsonGeometry, type LayerRef } from '@webatlas/shared';
 import { REFERENCE_LAYER_KEYS } from '../../reference/registry';
 import { RoiSchema } from '../roi/schema';
 import { MAX_INPUT_VERTICES, geometryInput } from './geometryInput';
@@ -44,17 +44,36 @@ export const BufferInput = z
   .refine(exactlyOne, EXACTLY_ONE);
 export type BufferInput = z.infer<typeof BufferInput>;
 
-export const SelectWithinInput = z.object({
-  roi: RoiSchema,
-  layerKeys: z.array(z.enum(EDITABLE_LAYER_KEYS)).min(1).max(EDITABLE_LAYER_KEYS.length),
-});
+/** One of the 8 official layers, or a vector layer of a personal map (G2). */
+export const LayerRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('official'), layerKey: z.enum(EDITABLE_LAYER_KEYS) }),
+  z.object({ kind: z.literal('personal'), mapId: z.string().uuid('Mã bản đồ không hợp lệ'), layerId: z.string().uuid('Mã lớp không hợp lệ') }),
+]);
+const official = (layerKey: EditableLayerKey): LayerRef => ({ kind: 'official', layerKey });
+
+/**
+ * `layers` (any LayerRef) or the older `layerKeys` (official only), which the assistant's tools
+ * still send; either way the op sees `layers`.
+ */
+export const SelectWithinInput = z
+  .object({
+    roi: RoiSchema,
+    layers: z.array(LayerRefSchema).min(1).max(10).optional(),
+    layerKeys: z.array(z.enum(EDITABLE_LAYER_KEYS)).min(1).max(EDITABLE_LAYER_KEYS.length).optional(),
+  })
+  .refine((v) => (v.layers === undefined) !== (v.layerKeys === undefined), 'Cần đúng một trong hai: layers hoặc layerKeys')
+  .transform(({ roi, layers, layerKeys }) => ({ roi, layers: layers ?? layerKeys!.map(official) }));
 export type SelectWithinInput = z.infer<typeof SelectWithinInput>;
 
-export const NearestInput = z.object({
-  roi: RoiSchema,
-  layerKey: z.enum(EDITABLE_LAYER_KEYS),
-  k: z.number().int().min(1).max(25).default(5),
-});
+export const NearestInput = z
+  .object({
+    roi: RoiSchema,
+    layer: LayerRefSchema.optional(),
+    layerKey: z.enum(EDITABLE_LAYER_KEYS).optional(),
+    k: z.number().int().min(1).max(25).default(5),
+  })
+  .refine((v) => (v.layer === undefined) !== (v.layerKey === undefined), 'Cần đúng một trong hai: layer hoặc layerKey')
+  .transform(({ roi, layer, layerKey, k }) => ({ roi, k, layer: layer ?? official(layerKey!) }));
 export type NearestInput = z.infer<typeof NearestInput>;
 
 export const ProfileInput = z.object({
