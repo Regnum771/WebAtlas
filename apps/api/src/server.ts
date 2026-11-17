@@ -26,11 +26,14 @@ import multipart from '@fastify/multipart';
 import { MAX_UPLOAD_BYTES } from './modules/workspace/uploads';
 import catalogueRoutes from './modules/catalogue/routes';
 import { TIMESERIES_MAX_BYTES } from './modules/catalogue/uploads';
+import { config } from './config/env';
 
 export function buildApp(): FastifyInstance {
   const app = Fastify({
     logger: { level: process.env.NODE_ENV === 'test' ? 'silent' : 'info' },
     genReqId: () => crypto.randomUUID(),
+    // req.ip (the rate limit's key, the logs) from X-Forwarded-For, for the trusted hops only.
+    trustProxy: config.TRUST_PROXY ?? false,
   });
 
   app.register(errorHandler);

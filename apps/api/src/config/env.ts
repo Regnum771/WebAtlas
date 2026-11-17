@@ -43,6 +43,13 @@ const EnvSchema = z.object({
   TERRAIN_DIR: z.string().optional().refine((v) => !v || path.isAbsolute(v), 'TERRAIN_DIR must be an absolute path'),
   /** See passwordLoginEnabled(). Listed here so a mistyped value stops the API at start. */
   PASSWORD_LOGIN: z.enum(['on', 'off']).default('on'),
+  /**
+   * Which hops' X-Forwarded-For to believe, as Fastify's trustProxy: `loopback`, or a comma-separated
+   * list of addresses and CIDRs. Unset: none, and the client address is the socket's. Behind the edge
+   * nginx (which resolves the real client itself) `loopback`; otherwise every visitor would share
+   * nginx's address, and with it the per-address rate limit.
+   */
+  TRUST_PROXY: z.string().optional().or(z.literal('').transform(() => undefined)),
 });
 
 const OptionalUrl = z.string().url().optional().or(z.literal('').transform(() => undefined));
