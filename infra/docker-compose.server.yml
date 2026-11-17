@@ -9,9 +9,10 @@ services:
     ports: !override
       - "127.0.0.1:18000:80"
 
-  # The entry point for the organisation's edge reverse proxy: 192.168.88.15:4000, the only WebATLAS
-  # port other machines reach (platform/edge/default.conf). Host network, so it binds the LAN address
-  # itself and reaches the host-run API and the 127.0.0.1-bound services directly.
+  # The entry point for the organisation's edge reverse proxy: port 4000 on every interface, as the
+  # admin asked (the edge uses 192.168.88.15:4000), the only WebATLAS port other machines reach
+  # (platform/edge/default.conf). Host network, so it binds the host's port itself and reaches the
+  # host-run API and the 127.0.0.1-bound services directly.
   edge:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -22,7 +23,7 @@ services:
       # The public web build (infra/public/build-web.sh swaps current/ inside it).
       - /home/ngoquockhanh/webatlas-data/public-web:/srv/webatlas:ro
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://192.168.88.15:4000/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3

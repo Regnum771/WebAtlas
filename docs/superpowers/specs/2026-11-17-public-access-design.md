@@ -49,7 +49,7 @@ Non-goals (later work, listed under "Later"):
 |---|---|
 | D1 | Two public hostnames: `webatlas.datasphere.id.vn` (WebATLAS and Keycloak) and `catalogue.webatlas.datasphere.id.vn` (GeoNode). |
 | D2 | The edge proxy terminates TLS and forwards both to one upstream, `http://192.168.88.15:4000`: WebATLAS at `/`, GeoNode at `/catalogue/`. |
-| D3 | An nginx service, `edge`, owns port 4000 and is the only WebATLAS listener other machines can reach. |
+| D3 | An nginx service, `edge`, owns port 4000 and is the only WebATLAS listener other machines can reach. It binds 0.0.0.0, as the organisation's admin asked; the server has no public interface (only the LAN, loopback and Docker's bridges). |
 | D4 | Keycloak is served on the WebATLAS hostname under `/auth/` (`KC_HTTP_RELATIVE_PATH=/auth`). The realm stays `webatlas`. |
 | D5 | Production apps (public WebATLAS, GeoNode, Dagster) use one issuer: `https://webatlas.datasphere.id.vn/auth/realms/webatlas`. Development (API 13001) keeps its local issuer. |
 | D6 | Browsers use the public Keycloak address; servers use the internal one (`keycloak:8080`). |
