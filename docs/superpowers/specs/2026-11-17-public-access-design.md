@@ -229,7 +229,13 @@ Each step that changes the live stack is announced before it runs.
    `TRUST_PROXY` and the internal health URLs.
 3. Done: public web build (`infra/public/build-web.sh`, same-origin `/api` and `/geoserver`), served by
    `edge` with the API, GeoServer's map services and the refusals; checked in a browser once.
-4. Keycloak under `/auth/`, proxy headers, client URIs; development and Dagster settings moved with it (live).
+4. Done (2026-11-17): Keycloak under `/auth/` with `KC_PROXY_HEADERS=xforwarded`, as server-only
+   overrides in `docker-compose.server.yml` (local development keeps the root). Client addresses through
+   `infra/public/keycloak-clients.sh` (the public ones added, the retired LAN demo's `:5173` ones
+   removed). GeoNode, Dagster's oauth2-proxy and the development API (13001) moved to
+   `http://localhost:8180/auth/realms/webatlas`; GeoNode and Dagster switch to the public issuer when
+   the edge goes live, with step 5, since a public sign-in address before then would lock them out.
+   The hand-made LAN demo (`:5173`) and the quick-tunnel demo were retired the same day.
 5. GeoNode's public address, automatic sign-in and the gate (live; recreates the GeoNode containers).
 6. GeoServer: WPS off (live). WCS stays on.
 7. Test `/proxy/` and `/gs/` as a non-admin user (add a remote service, preview a private layer, edit a style); block what is unused.
@@ -251,7 +257,10 @@ Each step that changes the live stack is announced before it runs.
 
 - **The root disk is full.** Docker images and container layers live on `/`; pulling or rebuilding
   images is blocked until space is freed (needs the server admin). The services in this design reuse
-  images already present.
+  images already present. A recreated container cannot write to its own filesystem either: on
+  2026-11-17 Keycloak crash-looped for about four minutes because it could not create its Vert.x cache
+  in `/tmp` (fixed with `tmpfs: /tmp`). Any other service that writes inside its container needs the
+  same, or a volume on `/home`, before it is recreated.
 - **The 12-hour token in `localStorage`.** Isolation removes the GeoNode route to it, not an XSS in
   WebATLAS itself; a logout endpoint alone does not revoke it. Until the session work, the public
   API's `JWT_EXPIRES_IN` can drop to about one hour.
