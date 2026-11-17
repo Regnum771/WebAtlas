@@ -1,6 +1,8 @@
 # Public access: edge entry, hostnames and single sign-on
 
-Status: approved 2026-11-17, not yet built (only the edge entry's `/healthz` is live).
+Status: approved 2026-11-17; build steps 1–3 done on branch `feat/public-access` (the edge serves the
+web app, the public API and GeoServer's map services on 192.168.88.15:4000; nothing is public until
+the edge proxy is switched on).
 Builds on `2026-11-09-platform-shell-sso-design.md`, whose local addresses stay as they are for
 development.
 
@@ -54,7 +56,7 @@ Non-goals (later work, listed under "Later"):
 | D7 | GeoNode is public behind a sign-in gate (oauth2-proxy), and its own sign-in redirects to Keycloak automatically. |
 | D8 | Dagster stays internal (SSH tunnel), but signs in through the public issuer. |
 | D9 | A dedicated public API instance (127.0.0.1:13010), with password sign-in turned off. |
-| D10 | GeoServer is reached publicly only for map services, read-only, on the WebATLAS hostname. WPS is turned off; WCS too if nothing uses it. |
+| D10 | GeoServer is reached publicly only for map services, read-only, on the WebATLAS hostname. WPS is turned off; WCS stays on for the API's own server-side use and is refused publicly. |
 
 ## Architecture
 
@@ -144,7 +146,9 @@ What was checked on the running stack (2026-11-17):
 - **GeoServer 2.28.5** is past the fixes for CVE-2024-36401 (2.23.6, 2.24.4, 2.25.2).
 - **WPS and WCS answer anonymous requests** today. D10 turns WPS off in GeoServer; nginx refusing it is
   a second layer, not the fix, since path and query filters have gaps (letter case, workspace paths,
-  POST bodies).
+  POST bodies). WCS cannot be turned off: the API's catalogue copy fetches coverages with it
+  (`catalogue/copy.ts`, server-side, straight to 127.0.0.1:18081). nginx refuses it to browsers, and
+  the browser only ever uses `/ows` (WFS), `/<workspace>/wms` and `/gwc/service/wmts`.
 - **The bridge** (`/webatlas-bridge/`) requires a bearer token; it is also kept off the public routes.
 - **GeoNode's `/proxy/`** has an allow-list that includes internal hosts (`localhost`, `django`,
   `geonode`).
@@ -198,7 +202,11 @@ its own hostname later without changing anything else.
 | | `OIDC_ISSUER_URL` | `https://webatlas.datasphere.id.vn/auth/realms/webatlas` |
 | | `OIDC_REDIRECT_URI` | `https://webatlas.datasphere.id.vn/api/auth/oidc/callback` |
 | | `PLATFORM_KEYCLOAK_URL`, `PLATFORM_GEONODE_URL` | `https://webatlas.datasphere.id.vn/auth`, `https://catalogue.webatlas.datasphere.id.vn` |
-| | password sign-in | off (new setting) |
+| | `PASSWORD_LOGIN` | `off` (new setting) |
+| | `OIDC_BACKCHANNEL_URL` | `http://127.0.0.1:8180/auth/realms/webatlas` (new setting: discovery, token and keys internally, with the public issuer in `X-Forwarded-*`) |
+| | `TRUST_PROXY` | `loopback` (new setting: client address from nginx's `X-Forwarded-For`, so the per-address rate limit of 100 requests a minute is per visitor, not shared by all) |
+| | `PLATFORM_GEONODE_INTERNAL_URL`, `PLATFORM_KEYCLOAK_INTERNAL_URL` | `http://127.0.0.1:18000`, `http://127.0.0.1:8180/auth` (new settings: the hub's health probes stay inside) |
+| | `JWT_SECRET`, `JWT_EXPIRES_IN` | its own key; `1h` |
 | Development API (13001) | `OIDC_ISSUER_URL` | `http://localhost:8180/auth/realms/webatlas` |
 | Web build (public) | `VITE_API_BASE_URL`, `VITE_GEOSERVER_URL` | `https://webatlas.datasphere.id.vn`, `https://webatlas.datasphere.id.vn/geoserver` |
 | GeoNode | `SITEURL` | `https://catalogue.webatlas.datasphere.id.vn/` |
@@ -209,18 +217,21 @@ its own hostname later without changing anything else.
 | | sign-in | redirects to Keycloak without the provider button |
 | GeoNode gate (oauth2-proxy, 127.0.0.1:3071) | issuer, login URL | public issuer; redeem, keys and user info through `keycloak:8080/auth/…`; skip-auth for the hub's health probe (`GET ^/api/v2/$`) |
 | Dagster oauth2-proxy | `--oidc-issuer-url`, `--login-url` | the public issuer; back-channel URLs through `keycloak:8080/auth/…` |
-| GeoServer | WPS | off; WCS off if nothing uses it |
+| GeoServer | WPS | off (WCS stays on; see Security model) |
 
 ## Build order
 
 Each step that changes the live stack is announced before it runs.
 
-1. nginx `edge` on 192.168.88.15:4000 with `/healthz` (done) and `/catalogue/healthz`.
-2. Public API instance on 13010 and a password-sign-in setting, with tests.
-3. Public web build, served by `edge`.
+1. Done: nginx `edge` on 192.168.88.15:4000 with `/healthz` and `/catalogue/healthz`.
+2. Done: public API instance on 13010 (`infra/public/webatlas-public-api.service`, a systemd user
+   service; settings in `~/webatlas-data/public-api.env`), with `PASSWORD_LOGIN`, `OIDC_BACKCHANNEL_URL`,
+   `TRUST_PROXY` and the internal health URLs.
+3. Done: public web build (`infra/public/build-web.sh`, same-origin `/api` and `/geoserver`), served by
+   `edge` with the API, GeoServer's map services and the refusals; checked in a browser once.
 4. Keycloak under `/auth/`, proxy headers, client URIs; development and Dagster settings moved with it (live).
 5. GeoNode's public address, automatic sign-in and the gate (live; recreates the GeoNode containers).
-6. GeoServer: WPS off; WCS checked and turned off if unused (live).
+6. GeoServer: WPS off (live). WCS stays on.
 7. Test `/proxy/` and `/gs/` as a non-admin user (add a remote service, preview a private layer, edit a style); block what is unused.
 8. Restrict port 4000 to the edge proxy's address.
 9. End-to-end check once the edge is switched on: both sites, one sign-in across WebATLAS, GeoNode and Dagster, the blocked paths, and a map export.
@@ -247,6 +258,10 @@ Each step that changes the live stack is announced before it runs.
 - **The edge's `/catalogue/` rule** on the WebATLAS hostname is load-bearing; it is part of the request
   to the admin and part of the verification.
 - **Development is not separate from production.** API 13001 uses the production database and realm.
+- **The public API runs at boot only with lingering.** It is a systemd user service; until
+  `loginctl enable-linger ngoquockhanh` is run once, it starts at the first login after a reboot.
+- **Client addresses from any private range are believed** (`set_real_ip_from`) until step 8 narrows
+  it to the edge's address; until then a LAN host can choose its own rate-limit key.
 
 ## Later
 

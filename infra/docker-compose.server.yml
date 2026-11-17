@@ -19,6 +19,8 @@ services:
     volumes:
       # The folder, not the file: a replaced file (a merge, an editor's save) reaches nginx on reload.
       - ./platform/edge:/etc/nginx/conf.d:ro
+      # The public web build (infra/public/build-web.sh swaps current/ inside it).
+      - /home/ngoquockhanh/webatlas-data/public-web:/srv/webatlas:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://192.168.88.15:4000/healthz"]
       interval: 30s

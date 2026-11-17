@@ -18,6 +18,11 @@ const PlatformEnv = z.object({
   PLATFORM_DAGSTER_URL: Url,
   PLATFORM_KEYCLOAK_URL: Url,
   PLATFORM_KEYCLOAK_REALM: z.string().min(1).default('webatlas'),
+  // Optional: where this API probes the service when the browser URL is a public address the server
+  // should not loop out to (the edge proxy). The browser link keeps the URL above.
+  PLATFORM_GEONODE_INTERNAL_URL: Url,
+  PLATFORM_DAGSTER_INTERNAL_URL: Url,
+  PLATFORM_KEYCLOAK_INTERNAL_URL: Url,
 });
 
 interface ServiceDef {
@@ -33,21 +38,26 @@ const DEFS: readonly ServiceDef[] = [
   {
     id: 'geonode',
     label: 'Danh mục bản đồ',
-    resolve: (e) => e.PLATFORM_GEONODE_URL ? { url: `${trim(e.PLATFORM_GEONODE_URL)}/`, health: `${trim(e.PLATFORM_GEONODE_URL)}/api/v2/` } : null,
+    resolve: (e) => e.PLATFORM_GEONODE_URL
+      ? { url: `${trim(e.PLATFORM_GEONODE_URL)}/`, health: `${trim(e.PLATFORM_GEONODE_INTERNAL_URL ?? e.PLATFORM_GEONODE_URL)}/api/v2/` }
+      : null,
   },
   {
     id: 'dagster',
     label: 'Điều phối dữ liệu',
     // /server_info is the one Dagster path oauth2-proxy lets through without a sign-in.
-    resolve: (e) => e.PLATFORM_DAGSTER_URL ? { url: `${trim(e.PLATFORM_DAGSTER_URL)}/`, health: `${trim(e.PLATFORM_DAGSTER_URL)}/server_info` } : null,
+    resolve: (e) => e.PLATFORM_DAGSTER_URL
+      ? { url: `${trim(e.PLATFORM_DAGSTER_URL)}/`, health: `${trim(e.PLATFORM_DAGSTER_INTERNAL_URL ?? e.PLATFORM_DAGSTER_URL)}/server_info` }
+      : null,
   },
   {
     id: 'keycloak',
     label: 'Tài khoản',
     resolve: (e) => {
       if (!e.PLATFORM_KEYCLOAK_URL) return null;
-      const realm = `${trim(e.PLATFORM_KEYCLOAK_URL)}/realms/${encodeURIComponent(e.PLATFORM_KEYCLOAK_REALM)}`;
-      return { url: `${realm}/account`, health: `${realm}/.well-known/openid-configuration` };
+      const path = `/realms/${encodeURIComponent(e.PLATFORM_KEYCLOAK_REALM)}`;
+      const health = `${trim(e.PLATFORM_KEYCLOAK_INTERNAL_URL ?? e.PLATFORM_KEYCLOAK_URL)}${path}/.well-known/openid-configuration`;
+      return { url: `${trim(e.PLATFORM_KEYCLOAK_URL)}${path}/account`, health };
     },
   },
 ];
