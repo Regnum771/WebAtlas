@@ -28,6 +28,20 @@ describe('auth', () => {
     expect(body.user.email).toBe(EMAIL);
     expect(body.user.password_hash).toBeUndefined();
   });
+  it('with PASSWORD_LOGIN=off, the password sign-in is absent and the config says so', async () => {
+    process.env.PASSWORD_LOGIN = 'off';
+    try {
+      const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: EMAIL, password: PW } });
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe('NOT_FOUND');
+      // Refused before validation: an empty body is not a 400 that would reveal the route.
+      expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: {} })).statusCode).toBe(404);
+      expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json().password).toBe(false);
+    } finally {
+      delete process.env.PASSWORD_LOGIN;
+    }
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: EMAIL, password: PW } })).statusCode).toBe(200);
+  });
   it('rejects a wrong password with 401', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: EMAIL, password: 'nope' } });
     expect(res.statusCode).toBe(401);

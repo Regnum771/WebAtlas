@@ -41,6 +41,8 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** The terrain COGs (atlas-data stage `terrain`). Absolute; read on every call like WORKSPACE_FILES_DIR. */
   TERRAIN_DIR: z.string().optional().refine((v) => !v || path.isAbsolute(v), 'TERRAIN_DIR must be an absolute path'),
+  /** See passwordLoginEnabled(). Listed here so a mistyped value stops the API at start. */
+  PASSWORD_LOGIN: z.enum(['on', 'off']).default('on'),
 });
 
 const OptionalUrl = z.string().url().optional().or(z.literal('').transform(() => undefined));
@@ -59,6 +61,14 @@ const OidcEnv = z.object({
   OIDC_REDIRECT_URI: OptionalUrl,
   /** The web app's origin: where the callback hands the token over and sign-out returns to. */
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  /**
+   * Optional. Where this API reaches the issuer itself when OIDC_ISSUER_URL is a public address the
+   * server should not loop out to, e.g. http://127.0.0.1:8180/auth/realms/webatlas. Discovery, the
+   * token endpoint and the keys are fetched here, with the issuer's host and scheme in
+   * X-Forwarded-Host/-Proto/-Port, so a provider that trusts those headers (Keycloak with
+   * KC_PROXY_HEADERS=xforwarded) still answers as the public issuer. Browsers keep the public address.
+   */
+  OIDC_BACKCHANNEL_URL: OptionalUrl,
 });
 
 export interface OidcConfig {
@@ -67,6 +77,8 @@ export interface OidcConfig {
   clientSecret: string;
   redirectUri: string;
   webOrigin: string;
+  /** The issuer's internal address for server-to-server calls (OIDC_BACKCHANNEL_URL); absent: the issuer itself. */
+  backchannel?: string;
 }
 
 export function oidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig | null {
@@ -78,7 +90,18 @@ export function oidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig | n
     clientSecret: e.OIDC_CLIENT_SECRET,
     redirectUri: e.OIDC_REDIRECT_URI,
     webOrigin: e.WEB_ORIGIN.replace(/\/+$/, ''),
+    ...(e.OIDC_BACKCHANNEL_URL ? { backchannel: e.OIDC_BACKCHANNEL_URL.replace(/\/+$/, '') } : {}),
   };
+}
+
+/**
+ * Whether POST /api/auth/login, the local password sign-in, is offered (PASSWORD_LOGIN, default on).
+ * Off on the public API, where Keycloak is the only way in (its lockout and MFA apply); on for
+ * development, tests and break-glass access when Keycloak is down. Read on every call, like
+ * oidcConfig(), so tests can switch it.
+ */
+export function passwordLoginEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return EnvSchema.shape.PASSWORD_LOGIN.parse(env.PASSWORD_LOGIN || undefined) === 'on';
 }
 
 export type AppConfig = z.infer<typeof EnvSchema>;

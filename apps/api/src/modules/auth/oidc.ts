@@ -90,9 +90,26 @@ export function oidcClient(cfg: OidcConfig, fetchFn: typeof fetch = fetch) {
   let discovery: Promise<Discovery> | null = null;
   let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
+  // Server-to-server calls (discovery, token, keys) go to the back channel when one is configured,
+  // telling the provider which public address the browser used; browser URLs stay as discovered.
+  const pub = new URL(cfg.issuer);
+  const forwarded: Record<string, string> = cfg.backchannel
+    ? {
+        'x-forwarded-host': pub.host,
+        'x-forwarded-proto': pub.protocol.replace(':', ''),
+        'x-forwarded-port': pub.port || (pub.protocol === 'https:' ? '443' : '80'),
+      }
+    : {};
+  /** An endpoint under the public issuer, rewritten onto the back channel; any other URL as is. */
+  const server = (url: string): string =>
+    cfg.backchannel && url.startsWith(`${cfg.issuer}/`) ? cfg.backchannel + url.slice(cfg.issuer.length) : url;
+
   function discover(): Promise<Discovery> {
     discovery ??= (async () => {
-      const res = await fetchFn(`${cfg.issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(3_000) });
+      const res = await fetchFn(`${cfg.backchannel ?? cfg.issuer}/.well-known/openid-configuration`, {
+        headers: forwarded,
+        signal: AbortSignal.timeout(3_000),
+      });
       if (!res.ok) throw new OidcError('unavailable', `discovery answered ${res.status}`);
       const d = (await res.json()) as Discovery;
       if (d.issuer.replace(/\/+$/, '') !== cfg.issuer) throw new OidcError('unavailable', `issuer mismatch: ${d.issuer}`);
@@ -137,9 +154,9 @@ export function oidcClient(cfg: OidcConfig, fetchFn: typeof fetch = fetch) {
     async redeem(code: string, s: LoginState): Promise<{ identity: OidcIdentity; idToken: string }> {
       const d = await discover();
       const basic = Buffer.from(`${encodeURIComponent(cfg.clientId)}:${encodeURIComponent(cfg.clientSecret)}`).toString('base64');
-      const res = await fetchFn(d.token_endpoint, {
+      const res = await fetchFn(server(d.token_endpoint), {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `Basic ${basic}` },
+        headers: { ...forwarded, 'content-type': 'application/x-www-form-urlencoded', authorization: `Basic ${basic}` },
         body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: cfg.redirectUri, code_verifier: s.verifier }),
         signal: AbortSignal.timeout(5_000),
       }).catch((e) => { throw new OidcError('unavailable', String(e)); });
@@ -147,7 +164,7 @@ export function oidcClient(cfg: OidcConfig, fetchFn: typeof fetch = fetch) {
       const body = (await res.json()) as { id_token?: string };
       if (!body.id_token) throw new OidcError('exchange', 'no id_token in the token response');
 
-      jwks ??= createRemoteJWKSet(new URL(d.jwks_uri));
+      jwks ??= createRemoteJWKSet(new URL(server(d.jwks_uri)), { headers: forwarded });
       let claims;
       try {
         ({ payload: claims } = await jwtVerify(body.id_token, jwks, { issuer: d.issuer, audience: cfg.clientId }));

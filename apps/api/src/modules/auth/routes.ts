@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { loginHandler, meHandler } from './controller';
-import { config, oidcConfig, type OidcConfig } from '../../config/env';
+import { config, oidcConfig, passwordLoginEnabled, type OidcConfig } from '../../config/env';
+import { NotFoundError } from '../../errors';
 import {
   newLoginState, oidcClient, readCookie, signState, verifyState,
   STATE_COOKIE, STATE_TTL_MS, type OidcClient,
@@ -18,7 +19,11 @@ function stateCookie(value: string, maxAgeS: number, secure: boolean): string {
 }
 
 export default async function authRoutes(app: FastifyInstance) {
-  app.post('/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, loginHandler);
+  // With PASSWORD_LOGIN=off the route answers as if absent, before the body is even validated.
+  app.post('/login', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    preHandler: async () => { if (!passwordLoginEnabled()) throw new NotFoundError('Password sign-in is not offered'); },
+  }, loginHandler);
   app.get('/me', { preHandler: app.authenticate }, meHandler);
 
   // Re-read per request so a test (or an operator restart with new env) needs no rebuild of the
@@ -32,16 +37,20 @@ export default async function authRoutes(app: FastifyInstance) {
     return { cfg, c: client.c };
   };
 
-  /** Public: what the sign-in dialog offers. No SSO when it is unconfigured or the provider is unreachable. */
+  /**
+   * Public: what the sign-in dialog offers. `sso` is null when it is unconfigured or the provider is
+   * unreachable; `password` says whether the password form is offered (PASSWORD_LOGIN).
+   */
   app.get('/config', async () => {
+    const password = passwordLoginEnabled();
     const s = sso();
-    if (!s) return { sso: null };
+    if (!s) return { sso: null, password };
     try {
       const endSessionUrl = await s.c.endSessionUrl();
-      return { sso: endSessionUrl ? { loginPath: LOGIN_PATH, endSessionUrl } : null };
+      return { sso: endSessionUrl ? { loginPath: LOGIN_PATH, endSessionUrl } : null, password };
     } catch (e) {
-      app.log.warn({ err: e }, 'SSO provider unreachable; offering the password sign-in only');
-      return { sso: null };
+      app.log.warn({ err: e }, 'SSO provider unreachable; it is left out of the sign-in options');
+      return { sso: null, password };
     }
   });
 

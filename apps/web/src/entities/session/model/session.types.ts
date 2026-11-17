@@ -13,9 +13,14 @@ export interface CurrentUser {
 
 export type SignInMethod = 'local' | 'sso';
 
-/** GET /api/auth/config. `sso` is null when the API has no single sign-on configured. */
+/**
+ * GET /api/auth/config. `sso` is null when the API has no single sign-on configured; `password` is
+ * false when the API turns the password sign-in off (the public site). An API without the field
+ * offers the password sign-in.
+ */
 export interface AuthConfig {
   sso: { loginPath: string; endSessionUrl: string } | null;
+  password?: boolean;
 }
 
 export interface LoginCredentials {

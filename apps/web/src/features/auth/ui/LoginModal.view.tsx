@@ -20,10 +20,12 @@ export interface LoginModalViewProps {
   onClose: () => void;
   /** Set when the platform's single sign-on is configured: it leads, the password form follows. */
   onSso?: () => void;
+  /** False when the API offers no password sign-in (the public site): the form is left out. Default true. */
+  password?: boolean;
 }
 
 export function LoginModalView(props: LoginModalViewProps) {
-  const { open, values, errors, formError, loading, onField, onBlur, onSubmit, onClose, onSso } = props;
+  const { open, values, errors, formError, loading, onField, onBlur, onSubmit, onClose, onSso, password = true } = props;
   const [shown, setShown] = useState(false);
   // A closed dialog forgets Hiện, so reopening never shows the password in clear text.
   useEffect(() => { if (!open) setShown(false); }, [open]);
@@ -45,53 +47,62 @@ export function LoginModalView(props: LoginModalViewProps) {
           // .login-sso: browser scripts find the single sign-on button through it.
           <div className="login-sso flex flex-col gap-3">
             <Button variant="solid" onClick={onSso}>Đăng nhập một lần</Button>
-            <p className="flex items-center gap-2 text-label text-ink-2 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-              Hoặc dùng tài khoản WebATLAS
-            </p>
+            {password && (
+              <p className="flex items-center gap-2 text-label text-ink-2 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+                Hoặc dùng tài khoản WebATLAS
+              </p>
+            )}
           </div>
         )}
-        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit}>
-          <TextField
-            ref={inputs.email}
-            id="login-email"
-            label="Email"
-            type="email"
-            autoComplete="username"
-            value={values.email}
-            error={errors.email}
-            onChange={(e) => onField('email', e.target.value)}
-            onBlur={() => onBlur('email')}
-          />
-          <TextField
-            ref={inputs.password}
-            id="login-password"
-            label="Mật khẩu"
-            type={shown ? 'text' : 'password'}
-            autoComplete="current-password"
-            value={values.password}
-            error={errors.password}
-            onChange={(e) => onField('password', e.target.value)}
-            onBlur={() => onBlur('password')}
-            trailing={
-              <button
-                type="button"
-                aria-pressed={shown}
-                onClick={() => setShown((s) => !s)}
-                className="cursor-pointer px-1 text-label font-semibold text-water hover:underline"
-              >
-                {shown ? 'Ẩn' : 'Hiện'}
-              </button>
-            }
-          />
-          {formError && (
-            <Message tone="error" title={formError.title}>
-              {formError.body}
-            </Message>
-          )}
-          <Button type="submit" variant={onSso ? 'outline' : 'solid'} busy={loading} busyLabel="Đang đăng nhập">
-            Đăng nhập
-          </Button>
-        </form>
+        {!password && !onSso && (
+          <Message tone="error" title="Chưa thể đăng nhập">
+            Dịch vụ đăng nhập đang tạm ngừng. Vui lòng thử lại sau.
+          </Message>
+        )}
+        {password && (
+          <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit}>
+            <TextField
+              ref={inputs.email}
+              id="login-email"
+              label="Email"
+              type="email"
+              autoComplete="username"
+              value={values.email}
+              error={errors.email}
+              onChange={(e) => onField('email', e.target.value)}
+              onBlur={() => onBlur('email')}
+            />
+            <TextField
+              ref={inputs.password}
+              id="login-password"
+              label="Mật khẩu"
+              type={shown ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={values.password}
+              error={errors.password}
+              onChange={(e) => onField('password', e.target.value)}
+              onBlur={() => onBlur('password')}
+              trailing={
+                <button
+                  type="button"
+                  aria-pressed={shown}
+                  onClick={() => setShown((s) => !s)}
+                  className="cursor-pointer px-1 text-label font-semibold text-water hover:underline"
+                >
+                  {shown ? 'Ẩn' : 'Hiện'}
+                </button>
+              }
+            />
+            {formError && (
+              <Message tone="error" title={formError.title}>
+                {formError.body}
+              </Message>
+            )}
+            <Button type="submit" variant={onSso ? 'outline' : 'solid'} busy={loading} busyLabel="Đang đăng nhập">
+              Đăng nhập
+            </Button>
+          </form>
+        )}
       </div>
     </Dialog>
   );
