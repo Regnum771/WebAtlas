@@ -5,9 +5,17 @@
 #   docker compose -p webatlas -f infra/docker-compose.yml -f infra/docker-compose.platform.yml \
 #     -f infra/docker-compose.server.yml up -d
 services:
+  # GeoNode's nginx. Until webatlas-catalogue.datasphere.id.vn resolves, GeoNode is served on the LAN
+  # at http://192.168.88.15:4001/ (the edge's second listener, platform/edge/default.conf). Its
+  # entrypoint tells Django every request is HTTP_HOST:HTTP_PORT (Host and Origin), however it
+  # arrived. It answers only the server names HTTP_HOST and 127.0.0.1 (any other gets 444): the edge
+  # and the WebATLAS API send 127.0.0.1; the SSH tunnel works as http://127.0.0.1:8000, not localhost.
   geonode:
     ports: !override
       - "127.0.0.1:18000:80"
+    environment:
+      HTTP_HOST: 192.168.88.15
+      HTTP_PORT: "4001"
 
   # Keycloak under /auth on this server (public-access design D4): every address it serves and issues
   # starts with /auth, e.g. http://localhost:8180/auth/realms/webatlas. Local development keeps the root.
@@ -23,17 +31,24 @@ services:
     tmpfs:
       - /tmp
 
-  # GeoNode follows Keycloak to /auth. Its browser address for Keycloak stays the SSH-tunnel one until
-  # the public hostname is live (build step 5). Set per service, not in the shared x-geonode-env, so
-  # GeoServer (which also reads that block) is not recreated for a setting it does not use.
+  # GeoNode at its LAN address, http://192.168.88.15:4001/, until the public catalogue name resolves
+  # (then the switch-over, design build step 5, moves it there). Browsers sign in at the public
+  # issuer, reachable from the LAN; token calls stay on keycloak:8080. Set per service, not in the
+  # shared x-geonode-env, so GeoServer (which also reads that block) is not recreated.
   django:
-    environment: &geonode-keycloak
-      KEYCLOAK_PUBLIC_REALM_URL: http://localhost:8180/auth/realms/webatlas
+    environment: &geonode-site
+      SITEURL: http://192.168.88.15:4001/
+      ALLOWED_HOSTS: "['django', 'geonode', 'localhost', '127.0.0.1', '192.168.88.15']"
+      GEOSERVER_PUBLIC_LOCATION: http://192.168.88.15:4001/geoserver/
+      GEOSERVER_WEB_UI_LOCATION: http://192.168.88.15:4001/geoserver/
+      NGINX_BASE_URL: http://192.168.88.15:4001
+      KEYCLOAK_PUBLIC_REALM_URL: https://webatlas.datasphere.id.vn/auth/realms/webatlas
       KEYCLOAK_INTERNAL_REALM_URL: http://keycloak:8080/auth/realms/webatlas
+      WEBATLAS_WEB_URL: https://webatlas.datasphere.id.vn
   celery:
-    environment: *geonode-keycloak
+    environment: *geonode-site
   geonode-init:
-    environment: *geonode-keycloak
+    environment: *geonode-site
 
   # Dagster's sign-in, the same as docker-compose.platform.yml with /auth before /realms. It still
   # sends the browser to localhost:8180 (SSH tunnel) until the public issuer is live (design D8).
@@ -62,8 +77,8 @@ services:
 
   # The sign-in gate in front of GeoNode on webatlas-catalogue.datasphere.id.vn (public-access design
   # D7): every request needs a Keycloak session of the webatlas realm, any user. The edge strips
-  # /catalogue and sends Host: localhost, the only name GeoNode's nginx answers to (any other gets
-  # 444); the public name reaches the gate in X-Forwarded-Host. GeoNode itself learns its public name
+  # /catalogue and sends Host: 127.0.0.1, a name GeoNode's nginx always answers (any it does not know
+  # gets 444); the public name reaches the gate in X-Forwarded-Host. GeoNode itself learns its public name
   # from HTTPS_HOST at the switch-over (build step 5), not from this request.
   # Browser addresses are public; code redemption, keys and user info go to keycloak:8080 directly.
   catalogue-gate:
