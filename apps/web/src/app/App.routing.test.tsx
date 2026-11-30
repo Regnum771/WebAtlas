@@ -87,6 +87,22 @@ describe('App routing', () => {
     expect(screen.getByText('MAP_VIEW')).toBeInTheDocument();
   });
 
+  it('an unknown address shows "not found", not the map page', async () => {
+    window.history.pushState({}, '', '/abcxyz');
+    render(<App />);
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+    expect(screen.getByText('/abcxyz')).toBeInTheDocument();
+    expect(screen.queryByText('HUB')).not.toBeInTheDocument();
+  });
+
+  it('an unknown address under a known section is not found either', async () => {
+    window.history.pushState({}, '', '/quan-ly/khong-co');
+    render(<App />);
+    // /quan-ly has its own layout route; a section it does not define falls through to "*".
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+    expect(screen.queryByText('QUAN_LY')).not.toBeInTheDocument();
+  });
+
   it('the du-lieu pages are lazy-loaded', () => {
     const source = readFileSync(resolve(__dirname, 'App.tsx'), 'utf8');
     const lines = source.split('\n').filter((line) => line.includes('pages/du-lieu'));

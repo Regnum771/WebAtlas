@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 const sessionValue = { status: 'anonymous', currentUser: null, login: vi.fn(), logout: vi.fn() };
 vi.mock('../../entities/session/model/session.store', () => ({ useSession: () => sessionValue }));
 let mockSso: { loginPath: string; endSessionUrl: string } | null = null;
-vi.mock('../../entities/session/model/useAuthConfig', () => ({ useAuthConfig: () => ({ sso: mockSso }) }));
+let mockPassword: boolean | undefined;
+vi.mock('../../entities/session/model/useAuthConfig', () => ({ useAuthConfig: () => ({ sso: mockSso, password: mockPassword }) }));
 const startSsoLogin = vi.fn();
 vi.mock('../../entities/session/api/session.api', () => ({ startSsoLogin: (...a: unknown[]) => startSsoLogin(...a) }));
 
@@ -99,6 +100,34 @@ describe('AuthWidget', () => {
     } finally {
       mockSso = null;
       window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('offers single sign-on alone when the API turns the password sign-in off', async () => {
+    mockSso = { loginPath: '/api/auth/oidc/login', endSessionUrl: 'http://kc/logout' };
+    mockPassword = false;
+    try {
+      render(<AuthWidget />);
+      await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+      expect(screen.getByRole('button', { name: 'Đăng nhập một lần' })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Email')).toBeNull();
+      expect(screen.queryByLabelText('Mật khẩu')).toBeNull();
+      expect(screen.queryByText('Hoặc dùng tài khoản WebATLAS')).toBeNull();
+    } finally {
+      mockSso = null;
+      mockPassword = undefined;
+    }
+  });
+
+  it('says sign-in is unavailable when neither method is offered', async () => {
+    mockPassword = false;
+    try {
+      render(<AuthWidget />);
+      await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Chưa thể đăng nhập');
+      expect(screen.queryByLabelText('Email')).toBeNull();
+    } finally {
+      mockPassword = undefined;
     }
   });
 });

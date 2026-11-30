@@ -1,0 +1,31 @@
+# The public API instance, as a systemd user service (no root needed).
+#
+#   ln -s ~/webatlas/infra/public/webatlas-public-api.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now webatlas-public-api
+#   loginctl enable-linger ngoquockhanh   # once, so it starts at boot without a login
+#
+# Settings: /home/ngoquockhanh/webatlas-data/public-api.env (see public-api.env.example).
+# A drop-in (systemctl --user edit webatlas-public-api) may point WorkingDirectory at a worktree
+# while a branch is under test.
+
+[Unit]
+Description=WebATLAS public API (127.0.0.1:13010)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/webatlas/apps/api
+EnvironmentFile=%h/webatlas-data/public-api.env
+# dotenv reads the same file, so no checkout's apps/api/.env can add development settings.
+Environment=DOTENV_CONFIG_PATH=%h/webatlas-data/public-api.env
+# The root disk is full and shared; temporary files go to /home.
+Environment=TMPDIR=%h/.cache/webatlas-public-api
+ExecStartPre=/usr/bin/mkdir -p %h/.cache/webatlas-public-api %h/webatlas-data/logs
+# A user service cannot read the system journal here, so the output goes to a file.
+StandardOutput=append:%h/webatlas-data/logs/public-api.log
+StandardError=inherit
+ExecStart=%h/.local/opt/node-v22.23.4-linux-x64/bin/node --import tsx src/start.ts
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

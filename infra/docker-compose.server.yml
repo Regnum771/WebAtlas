@@ -9,6 +9,76 @@ services:
     ports: !override
       - "127.0.0.1:18000:80"
 
+  # Keycloak under /auth on this server (public-access design D4): every address it serves and issues
+  # starts with /auth, e.g. http://localhost:8180/auth/realms/webatlas. Local development keeps the root.
+  keycloak:
+    environment:
+      KC_HTTP_RELATIVE_PATH: /auth
+      # Believe X-Forwarded-Host/-Proto/-Port: the edge nginx sets them to the public address, the
+      # public API's back channel to its issuer's. 8180 is bound to 127.0.0.1, so only this host and
+      # its containers can send them.
+      KC_PROXY_HEADERS: xforwarded
+    # Container files live on the root disk, which is full; Keycloak's temporary files (the Vert.x
+    # cache it creates at every start) go to memory instead.
+    tmpfs:
+      - /tmp
+
+  # GeoNode follows Keycloak to /auth. Its browser address for Keycloak stays the SSH-tunnel one until
+  # the public hostname is live (build step 5). Set per service, not in the shared x-geonode-env, so
+  # GeoServer (which also reads that block) is not recreated for a setting it does not use.
+  django:
+    environment: &geonode-keycloak
+      KEYCLOAK_PUBLIC_REALM_URL: http://localhost:8180/auth/realms/webatlas
+      KEYCLOAK_INTERNAL_REALM_URL: http://keycloak:8080/auth/realms/webatlas
+  celery:
+    environment: *geonode-keycloak
+  geonode-init:
+    environment: *geonode-keycloak
+
+  # Dagster's sign-in, the same as docker-compose.platform.yml with /auth before /realms. It still
+  # sends the browser to localhost:8180 (SSH tunnel) until the public issuer is live (design D8).
+  dagster-auth:
+    command: !override
+      - --http-address=0.0.0.0:4180
+      - --upstream=http://dagster-frame:8080
+      - --provider=keycloak-oidc
+      - --client-id=dagster
+      - --redirect-url=http://localhost:3070/oauth2/callback
+      - --oidc-issuer-url=http://localhost:8180/auth/realms/webatlas
+      - --skip-oidc-discovery=true
+      - --login-url=http://localhost:8180/auth/realms/webatlas/protocol/openid-connect/auth
+      - --redeem-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/token
+      - --oidc-jwks-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/certs
+      - --validate-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/userinfo
+      - --backend-logout-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/logout?id_token_hint={id_token}
+      - --code-challenge-method=S256
+      - --scope=openid email profile
+      - --email-domain=*
+      - --allowed-role=dieu-phoi
+      - --cookie-name=_webatlas_dagster
+      - --cookie-secure=false
+      - --skip-provider-button=true
+      - --skip-auth-route=GET=^/server_info$
+
+  # The entry point for the organisation's edge reverse proxy: port 4000 on every interface, as the
+  # admin asked (the edge uses 192.168.88.15:4000), the only WebATLAS port other machines reach
+  # (platform/edge/default.conf). Host network, so it binds the host's port itself and reaches the
+  # host-run API and the 127.0.0.1-bound services directly.
+  edge:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      # The folder, not the file: a replaced file (a merge, an editor's save) reaches nginx on reload.
+      - ./platform/edge:/etc/nginx/conf.d:ro
+      # The public web build (infra/public/build-web.sh swaps current/ inside it).
+      - /home/ngoquockhanh/webatlas-data/public-web:/srv/webatlas:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 # The root disk (Docker's data-root) is small and shared; every WebATLAS volume lives on /home.
 x-bind: &bind {type: none, o: bind}
 volumes:

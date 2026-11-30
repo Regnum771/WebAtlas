@@ -34,6 +34,25 @@ describe('platformServices', () => {
     ]);
   });
 
+  it('probes the internal address when one is set, and still links the public one', async () => {
+    const fetchFn = vi.fn(ok);
+    const list = await platformServices(fetchFn)({
+      PLATFORM_GEONODE_URL: 'https://catalogue.webatlas.example.test',
+      PLATFORM_GEONODE_INTERNAL_URL: 'http://127.0.0.1:18000/',
+      PLATFORM_KEYCLOAK_URL: 'https://webatlas.example.test/auth',
+      PLATFORM_KEYCLOAK_INTERNAL_URL: 'http://127.0.0.1:8180/auth',
+    });
+    expect(fetchFn.mock.calls.map((c) => c[0]).sort()).toEqual([
+      'http://127.0.0.1:18000/api/v2/',
+      'http://127.0.0.1:8180/auth/realms/webatlas/.well-known/openid-configuration',
+    ]);
+    expect(list.map((s) => [s.id, s.url])).toEqual([
+      ['geonode', 'https://catalogue.webatlas.example.test/'],
+      ['dagster', null],
+      ['keycloak', 'https://webatlas.example.test/auth/realms/webatlas/account'],
+    ]);
+  });
+
   it('reports down on an error status, a redirect or a network failure', async () => {
     const fetchFn = vi.fn((url: string | URL | Request) => {
       const u = String(url);

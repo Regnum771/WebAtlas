@@ -22,7 +22,19 @@ let lastTokenRequest: URLSearchParams | null = null;
 const CLIENT = 'webatlas-api';
 const SECRET = 'client-secret';
 const EMAIL_DOMAIN = '@sso.webatlas.test';
-const OIDC_ENV = ['OIDC_ISSUER_URL', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI', 'WEB_ORIGIN'] as const;
+const OIDC_ENV = ['OIDC_ISSUER_URL', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI', 'WEB_ORIGIN', 'OIDC_BACKCHANNEL_URL'] as const;
+/** The forwarded headers of every request the provider saw, in order; reset by each test. */
+const seenForwarded: (string | undefined)[] = [];
+
+/**
+ * The issuer as Keycloak with KC_PROXY_HEADERS=xforwarded computes it: from X-Forwarded-Host and
+ * -Proto when the request carries them, else from the address actually dialled.
+ */
+function issuerFor(req: { headers: Record<string, string | string[] | undefined> }): string {
+  const host = req.headers['x-forwarded-host'];
+  seenForwarded.push(typeof host === 'string' ? `${req.headers['x-forwarded-proto']}://${host}` : undefined);
+  return typeof host === 'string' ? `${req.headers['x-forwarded-proto']}://${host}/realms/test` : issuer;
+}
 
 beforeAll(async () => {
   // A developer's apps/api/.env may configure the real Keycloak; every test starts unconfigured.
@@ -33,14 +45,15 @@ beforeAll(async () => {
 
   provider = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', issuer);
+    const iss = issuerFor(req);
     res.setHeader('content-type', 'application/json');
     if (url.pathname.endsWith('/.well-known/openid-configuration')) {
       res.end(JSON.stringify({
-        issuer,
-        authorization_endpoint: `${issuer}/auth`,
-        token_endpoint: `${issuer}/token`,
-        jwks_uri: `${issuer}/certs`,
-        end_session_endpoint: `${issuer}/logout`,
+        issuer: iss,
+        authorization_endpoint: `${iss}/auth`,
+        token_endpoint: `${iss}/token`,
+        jwks_uri: `${iss}/certs`,
+        end_session_endpoint: `${iss}/logout`,
       }));
     } else if (url.pathname.endsWith('/certs')) {
       res.end(JSON.stringify({ keys: [jwk] }));
@@ -53,7 +66,7 @@ beforeAll(async () => {
       if (auth !== `${CLIENT}:${SECRET}` || !claims) { res.statusCode = 400; res.end('{"error":"invalid_grant"}'); return; }
       const idToken = await new SignJWT(claims)
         .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-        .setIssuer(issuer).setAudience(CLIENT).setIssuedAt().setExpirationTime('5m')
+        .setIssuer(iss).setAudience(CLIENT).setIssuedAt().setExpirationTime('5m')
         .sign(privateKey);
       res.end(JSON.stringify({ id_token: idToken, access_token: 'unused' }));
     } else {
@@ -78,6 +91,7 @@ const setEnv = () => {
 afterEach(async () => {
   for (const k of OIDC_ENV) delete process.env[k];
   codes.clear();
+  seenForwarded.length = 0;
   await getPool().query(`DELETE FROM app.users WHERE email LIKE $1`, [`%${EMAIL_DOMAIN}`]);
 });
 
@@ -107,7 +121,7 @@ async function roundTrip(claims: Record<string, unknown>, returnTo = '/ban-do') 
 
 describe('SSO configuration', () => {
   it('offers no SSO when it is not configured, and the routes are absent', async () => {
-    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ sso: null });
+    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ sso: null, password: true });
     expect((await app.inject({ method: 'GET', url: '/api/auth/oidc/login' })).statusCode).toBe(404);
   });
 
@@ -124,7 +138,32 @@ describe('SSO configuration', () => {
   it('offers no SSO while the provider is unreachable', async () => {
     setEnv();
     process.env.OIDC_ISSUER_URL = 'http://127.0.0.1:1/realms/none';
-    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ sso: null });
+    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ sso: null, password: true });
+  });
+});
+
+describe('SSO back channel', () => {
+  const PUBLIC = 'https://webatlas.example.test/realms/test';
+
+  it('signs in through the internal address while browsers and tokens keep the public issuer', async () => {
+    setEnv();
+    process.env.OIDC_ISSUER_URL = PUBLIC;
+    process.env.OIDC_BACKCHANNEL_URL = issuer; // the provider's real address stands in for keycloak:8080
+
+    const { authorize, fragment } = await roundTrip({ sub: 'sub-bc', email: `bc${EMAIL_DOMAIN}`, email_verified: true });
+    // The browser is sent to the public address, never to the internal one.
+    expect(authorize.origin + authorize.pathname).toBe(`${PUBLIC}/auth`);
+    expect(fragment.get('token')).toBeTruthy();
+    // Every server-to-server call (discovery, token, keys) reached the provider, saying which public address it serves.
+    expect(seenForwarded.length).toBeGreaterThanOrEqual(3);
+    expect(seenForwarded.every((f) => f === 'https://webatlas.example.test')).toBe(true);
+  });
+
+  it('without a back channel, calls the issuer directly and sends no forwarded headers', async () => {
+    setEnv();
+    await roundTrip({ sub: 'sub-direct', email: `direct${EMAIL_DOMAIN}`, email_verified: true });
+    expect(seenForwarded.length).toBeGreaterThanOrEqual(3);
+    expect(seenForwarded.every((f) => f === undefined)).toBe(true);
   });
 });
 

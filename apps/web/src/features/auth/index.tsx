@@ -9,7 +9,9 @@ export default function AuthWidget() {
   const [open, setOpen] = useState(false);
   const presenter = useLoginPresenter(() => close());
   // Without an answer (API down, or no SSO configured) the dialog offers the password form only.
-  const sso = useAuthConfig()?.sso ?? null;
+  const authConfig = useAuthConfig();
+  const sso = authConfig?.sso ?? null;
+  const password = authConfig?.password !== false;
 
   // However the dialog closes (Escape, backdrop, a successful sign-in), the typed
   // password and the form error go with it; the email stays for the next attempt.
@@ -32,6 +34,7 @@ export default function AuthWidget() {
         onSubmit={presenter.submit}
         onClose={close}
         onSso={sso ? () => startSsoLogin(sso.loginPath, window.location.pathname + window.location.search) : undefined}
+        password={password}
       />
     </>
   );
