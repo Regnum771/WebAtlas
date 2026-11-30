@@ -266,3 +266,53 @@ describe('SSO round trip', () => {
     expect(fragment.get('returnTo')).toBe('/');
   });
 });
+
+describe('silent sign-in (prompt=none)', () => {
+  async function silentStart(returnTo = '/ban-do') {
+    setEnv();
+    const start = await app.inject({ method: 'GET', url: `/api/auth/oidc/login?silent=1&returnTo=${encodeURIComponent(returnTo)}` });
+    expect(start.statusCode).toBe(302);
+    const authorize = new URL(String(start.headers.location));
+    const cookie = String(start.headers['set-cookie']).split(';')[0];
+    return { authorize, cookie, state: String(authorize.searchParams.get('state')) };
+  }
+  const fragmentOf = (res: { headers: Record<string, unknown> }) => {
+    const location = new URL(String(res.headers.location));
+    return { page: location.pathname, fragment: new URLSearchParams(location.hash.slice(1)) };
+  };
+
+  it('asks the provider not to show anything', async () => {
+    const { authorize, state } = await silentStart();
+    expect(authorize.searchParams.get('prompt')).toBe('none');
+    expect(state.startsWith('s.')).toBe(true);
+    const normal = new URL(String((await app.inject({ method: 'GET', url: '/api/auth/oidc/login' })).headers.location));
+    expect(normal.searchParams.get('prompt')).toBeNull();
+  });
+
+  it('returns "no session" quietly to the silent page, not the sign-in page', async () => {
+    const { cookie, state } = await silentStart();
+    const res = await app.inject({ method: 'GET', url: `/api/auth/oidc/callback?error=login_required&state=${state}`, headers: { cookie } });
+    expect(res.statusCode).toBe(303);
+    const { page, fragment } = fragmentOf(res);
+    expect(page).toBe('/sso-silent.html');
+    expect(fragment.get('error')).toBe('no_session');
+    expect(fragment.get('token')).toBeNull();
+  });
+
+  it('stays on the silent page when the state cookie is gone', async () => {
+    const { state } = await silentStart();
+    const res = await app.inject({ method: 'GET', url: `/api/auth/oidc/callback?error=login_required&state=${state}` });
+    expect(fragmentOf(res).page).toBe('/sso-silent.html');
+  });
+
+  it('signs in through the silent page when the provider has a session', async () => {
+    const { authorize, cookie, state } = await silentStart('/du-lieu');
+    const code = `code-${Math.random()}`;
+    codes.set(code, { nonce: authorize.searchParams.get('nonce'), sub: 'sub-silent', email: `silent${EMAIL_DOMAIN}`, email_verified: true });
+    const res = await app.inject({ method: 'GET', url: `/api/auth/oidc/callback?code=${code}&state=${state}`, headers: { cookie } });
+    const { page, fragment } = fragmentOf(res);
+    expect(page).toBe('/sso-silent.html');
+    expect(fragment.get('token')).toBeTruthy();
+    expect(fragment.get('returnTo')).toBe('/du-lieu');
+  });
+});

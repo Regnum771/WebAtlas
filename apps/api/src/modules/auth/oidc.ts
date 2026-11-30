@@ -24,6 +24,8 @@ export interface LoginState {
   nonce: string;
   verifier: string;
   returnTo: string;
+  /** A silent check (prompt=none): no Keycloak page is shown, and "no session" is not an error. */
+  silent?: boolean;
   /** Epoch ms after which the round trip is refused. */
   exp: number;
 }
@@ -68,9 +70,17 @@ export function safeReturnTo(value: unknown): string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/';
 }
 
-export function newLoginState(returnTo: string, now = Date.now()): LoginState {
+/** A silent attempt's `state` starts with this, so its callback is known even without the cookie. */
+export const SILENT_STATE_PREFIX = 's.';
+
+export function isSilentState(state: unknown): boolean {
+  return typeof state === 'string' && state.startsWith(SILENT_STATE_PREFIX);
+}
+
+export function newLoginState(returnTo: string, now = Date.now(), silent = false): LoginState {
   return {
-    state: b64url(randomBytes(24)),
+    state: (silent ? SILENT_STATE_PREFIX : '') + b64url(randomBytes(24)),
+    ...(silent ? { silent: true } : {}),
     nonce: b64url(randomBytes(24)),
     verifier: b64url(randomBytes(32)),
     returnTo: safeReturnTo(returnTo),
@@ -136,6 +146,8 @@ export function oidcClient(cfg: OidcConfig, fetchFn: typeof fetch = fetch) {
         nonce: s.nonce,
         code_challenge: createHash('sha256').update(s.verifier).digest('base64url'),
         code_challenge_method: 'S256',
+        // Silent: answer at once, with a code if Keycloak has a session, else error=login_required.
+        ...(s.silent ? { prompt: 'none' } : {}),
       }).toString();
       return url.toString();
     },

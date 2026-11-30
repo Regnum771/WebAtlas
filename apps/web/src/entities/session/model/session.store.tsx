@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback, type React
 import { setAuthToken, onUnauthorized } from '../../../shared/api/apiClient';
 import { loginRequest, fetchMe, fetchAuthConfig } from '../api/session.api';
 import type { CurrentUser, LoginCredentials, SignInMethod } from './session.types';
+import { checkSilently, shouldCheckSilently, SILENT_AT_KEY, SILENT_OFF_KEY } from './silentSso';
 
 export const TOKEN_KEY = 'webatlas.token';
 /** How the stored token was obtained: a WebAtlas password, or the platform's single sign-on. */
@@ -45,6 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    // Signing out means it: no silent sign-in in this tab until the user signs in again.
+    sessionStorage.setItem(SILENT_OFF_KEY, '1');
     const wasSso = localStorage.getItem(METHOD_KEY) === 'sso';
     const idToken = localStorage.getItem(ID_TOKEN_KEY);
     clear();
@@ -72,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setCurrentUser(user);
       setMethod('local');
       setStatus('authenticated');
+      sessionStorage.removeItem(SILENT_OFF_KEY);
     } catch (e) {
       clear();
       throw e;
@@ -89,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setCurrentUser(user);
       setMethod('sso');
       setStatus('authenticated');
+      sessionStorage.removeItem(SILENT_OFF_KEY);
     } catch (e) {
       clear();
       throw e;
@@ -105,6 +110,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((user) => { setCurrentUser(user); setStatus('authenticated'); })
       .catch(() => { clear(); });
   }, [clear]);
+
+  // Sign in once (silentSso.ts): signed out, at most every few minutes per tab, ask Keycloak in a hidden
+  // frame whether the user already has a session (GeoNode, Dagster, another tab); if so, sign in
+  // without a click. Also after a 401, so an expired token renews itself while Keycloak's session lasts.
+  useEffect(() => {
+    if (status !== 'anonymous') return;
+    if (window.self !== window.top) return;
+    // The visible sign-in return is under way there.
+    if (window.location.pathname === '/dang-nhap/xong') return;
+    if (!shouldCheckSilently()) return;
+    sessionStorage.setItem(SILENT_AT_KEY, String(Date.now()));
+    let live = true;
+    void fetchAuthConfig()
+      .then(({ sso }) => (sso ? checkSilently(sso.loginPath) : null))
+      .then((found) => {
+        const token = found?.get('token');
+        if (live && token) return completeSso(token, found?.get('id_token') ?? null);
+      })
+      .catch(() => { /* stays signed out; the sign-in button still works */ });
+    return () => { live = false; };
+  }, [status, completeSso]);
 
   return (
     <SessionContext.Provider value={{ status, currentUser, method, login, completeSso, logout }}>

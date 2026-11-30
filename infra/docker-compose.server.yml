@@ -46,6 +46,8 @@ services:
       GEOSERVER_PUBLIC_LOCATION: https://webatlas.datasphere.id.vn/catalogue/geoserver/
       GEOSERVER_WEB_UI_LOCATION: https://webatlas.datasphere.id.vn/catalogue/geoserver/
       NGINX_BASE_URL: https://webatlas.datasphere.id.vn/catalogue
+      # Sign in once: a Keycloak session from WebATLAS or Dagster signs the user in here silently.
+      WEBATLAS_SILENT_SSO: "True"
       KEYCLOAK_PUBLIC_REALM_URL: https://webatlas.datasphere.id.vn/auth/realms/webatlas
       KEYCLOAK_INTERNAL_REALM_URL: http://keycloak:8080/auth/realms/webatlas
       WEBATLAS_WEB_URL: https://webatlas.datasphere.id.vn
@@ -54,8 +56,10 @@ services:
   geonode-init:
     environment: *geonode-site
 
-  # Dagster's sign-in, the same as docker-compose.platform.yml with /auth before /realms. It still
-  # sends the browser to localhost:8180 (SSH tunnel) until the public issuer is live (design D8).
+  # Dagster's sign-in, the same as docker-compose.platform.yml with /auth before /realms. Dagster stays
+  # on the SSH tunnel (localhost:3070), but the browser signs in at the public issuer: the one Keycloak
+  # session shared with WebATLAS and GeoNode, so whoever is signed in there is signed in here without
+  # a password (design D5, D8). The back channel stays on keycloak:8080.
   dagster-auth:
     command: !override
       - --http-address=0.0.0.0:4180
@@ -63,9 +67,9 @@ services:
       - --provider=keycloak-oidc
       - --client-id=dagster
       - --redirect-url=http://localhost:3070/oauth2/callback
-      - --oidc-issuer-url=http://localhost:8180/auth/realms/webatlas
+      - --oidc-issuer-url=https://webatlas.datasphere.id.vn/auth/realms/webatlas
       - --skip-oidc-discovery=true
-      - --login-url=http://localhost:8180/auth/realms/webatlas/protocol/openid-connect/auth
+      - --login-url=https://webatlas.datasphere.id.vn/auth/realms/webatlas/protocol/openid-connect/auth
       - --redeem-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/token
       - --oidc-jwks-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/certs
       - --validate-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/userinfo

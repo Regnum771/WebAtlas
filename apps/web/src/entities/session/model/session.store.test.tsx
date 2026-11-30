@@ -2,6 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { AuthProvider, useSession, TOKEN_KEY, METHOD_KEY, ID_TOKEN_KEY } from './session.store';
+import { SILENT_AT_KEY, SILENT_OFF_KEY, checkSilently } from './silentSso';
+
+vi.mock('./silentSso', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./silentSso')>()),
+  checkSilently: vi.fn(),
+}));
 
 vi.mock('../api/session.api', () => ({
   loginRequest: vi.fn(),
@@ -15,7 +21,8 @@ const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{childr
 const ADMIN = { id: '1', email: 'a@webatlas.test', full_name: 'A', role: 'admin' as const };
 
 describe('session store', () => {
-  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
+  // Silent sign-in has its own tests below; here it stays off so the API calls counted are these.
+  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem(SILENT_OFF_KEY, '1'); });
 
   it('starts anonymous with no stored token', async () => {
     const { result } = renderHook(() => useSession(), { wrapper });
@@ -84,6 +91,8 @@ describe('session store', () => {
     (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(ADMIN);
     const { result } = renderHook(() => useSession(), { wrapper });
     await act(async () => { await result.current.completeSso('tok', 'idt'); });
+    // A silent check ran a moment ago: the 401 itself must not ask for the SSO configuration.
+    sessionStorage.setItem(SILENT_AT_KEY, String(Date.now()));
     act(() => { notifyUnauthorized(); });
     expect(result.current.status).toBe('anonymous');
     expect(fetchAuthConfig).not.toHaveBeenCalled();
@@ -104,5 +113,69 @@ describe('session store', () => {
     const { result } = renderHook(() => useSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('anonymous'));
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+});
+
+describe('silent sign-in', () => {
+  const SSO = { sso: { loginPath: '/api/auth/oidc/login', endSessionUrl: 'https://kc.example/logout' }, password: false };
+  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); });
+
+  it('signs in without a click when Keycloak already has a session', async () => {
+    (fetchAuthConfig as ReturnType<typeof vi.fn>).mockResolvedValue(SSO);
+    (checkSilently as ReturnType<typeof vi.fn>).mockResolvedValue(new URLSearchParams('token=T1&id_token=I1'));
+    (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(ADMIN);
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expect(checkSilently).toHaveBeenCalledWith('/api/auth/oidc/login');
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('T1');
+    expect(localStorage.getItem(ID_TOKEN_KEY)).toBe('I1');
+    expect(result.current.method).toBe('sso');
+  });
+
+  it('stays signed out, quietly, when Keycloak has none', async () => {
+    (fetchAuthConfig as ReturnType<typeof vi.fn>).mockResolvedValue(SSO);
+    (checkSilently as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(checkSilently).toHaveBeenCalled());
+    expect(result.current.status).toBe('anonymous');
+    expect(fetchMe).not.toHaveBeenCalled();
+    expect(Number(sessionStorage.getItem(SILENT_AT_KEY))).toBeGreaterThan(0);
+  });
+
+  it('asks at most once every few minutes per tab', async () => {
+    sessionStorage.setItem(SILENT_AT_KEY, String(Date.now()));
+    renderHook(() => useSession(), { wrapper });
+    await Promise.resolve();
+    expect(fetchAuthConfig).not.toHaveBeenCalled();
+  });
+
+  it('never asks without single sign-on configured', async () => {
+    (fetchAuthConfig as ReturnType<typeof vi.fn>).mockResolvedValue({ sso: null, password: true });
+    renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(fetchAuthConfig).toHaveBeenCalled());
+    expect(checkSilently).not.toHaveBeenCalled();
+  });
+
+  it('a 401 renews the session silently while the Keycloak session lasts', async () => {
+    sessionStorage.setItem(SILENT_AT_KEY, String(Date.now()));
+    (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(ADMIN);
+    (fetchAuthConfig as ReturnType<typeof vi.fn>).mockResolvedValue(SSO);
+    (checkSilently as ReturnType<typeof vi.fn>).mockResolvedValue(new URLSearchParams('token=T2'));
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await act(async () => { await result.current.completeSso('tok', 'idt'); });
+    sessionStorage.removeItem(SILENT_AT_KEY);
+    act(() => { notifyUnauthorized(); });
+    await waitFor(() => expect(localStorage.getItem(TOKEN_KEY)).toBe('T2'));
+    expect(result.current.status).toBe('authenticated');
+  });
+
+  it('signing out turns it off for the tab, until the next sign-in', async () => {
+    sessionStorage.setItem(SILENT_AT_KEY, String(Date.now()));
+    (loginRequest as ReturnType<typeof vi.fn>).mockResolvedValue({ token: 'L', user: ADMIN });
+    const { result } = renderHook(() => useSession(), { wrapper });
+    act(() => result.current.logout());
+    expect(sessionStorage.getItem(SILENT_OFF_KEY)).toBe('1');
+    await act(async () => { await result.current.login({ email: 'a@webatlas.test', password: 'x' }); });
+    expect(sessionStorage.getItem(SILENT_OFF_KEY)).toBeNull();
   });
 });
