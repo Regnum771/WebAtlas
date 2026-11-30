@@ -57,6 +57,10 @@ OLD_CAT=https://catalogue.webatlas.datasphere.id.vn
 OLD_CAT_URIS="$OLD_CAT/account/geonode_openid_connect/login/callback/ $OLD_CAT $OLD_CAT/*"
 
 update geonode "$CAT/account/geonode_openid_connect/login/callback/" "$CAT" "$CAT/*" "$OLD_CAT_URIS"
+# GeoNode on the LAN (edge listener 4001) until the public catalogue name resolves; remove these when
+# it does (add them to the removal list of the line above).
+LAN_CAT=http://192.168.88.15:4001
+update geonode "$LAN_CAT/account/geonode_openid_connect/login/callback/" "$LAN_CAT" "$LAN_CAT/*"
 
 # GeoNode's sign-in gate (oauth2-proxy `catalogue-gate`, docker-compose.server.yml): created once, with
 # the secret from infra/.env, like the realm import's `dagster` client (PKCE, and its own audience in
