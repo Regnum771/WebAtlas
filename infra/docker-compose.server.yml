@@ -60,6 +60,44 @@ services:
       - --skip-provider-button=true
       - --skip-auth-route=GET=^/server_info$
 
+  # The sign-in gate in front of GeoNode on webatlas-catalogue.datasphere.id.vn (public-access design
+  # D7): every request needs a Keycloak session of the webatlas realm, any user. The edge strips
+  # /catalogue and sends Host: localhost, the only name GeoNode's nginx answers to (any other gets
+  # 444); the public name reaches the gate in X-Forwarded-Host. GeoNode itself learns its public name
+  # from HTTPS_HOST at the switch-over (build step 5), not from this request.
+  # Browser addresses are public; code redemption, keys and user info go to keycloak:8080 directly.
+  catalogue-gate:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    restart: unless-stopped
+    command:
+      - --http-address=0.0.0.0:4180
+      - --upstream=http://geonode:80/
+      - --provider=keycloak-oidc
+      - --client-id=geonode-gate
+      - --redirect-url=https://webatlas-catalogue.datasphere.id.vn/oauth2/callback
+      - --oidc-issuer-url=https://webatlas.datasphere.id.vn/auth/realms/webatlas
+      - --skip-oidc-discovery=true
+      - --login-url=https://webatlas.datasphere.id.vn/auth/realms/webatlas/protocol/openid-connect/auth
+      - --redeem-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/token
+      - --oidc-jwks-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/certs
+      - --validate-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/userinfo
+      - --backend-logout-url=http://keycloak:8080/auth/realms/webatlas/protocol/openid-connect/logout?id_token_hint={id_token}
+      - --code-challenge-method=S256
+      - --scope=openid email profile
+      - --email-domain=*
+      - --reverse-proxy=true
+      - --whitelist-domain=webatlas-catalogue.datasphere.id.vn
+      - --cookie-name=__Host-webatlas_catalogue
+      - --cookie-secure=true
+      - --cookie-samesite=lax
+      - --skip-provider-button=true
+    environment:
+      OAUTH2_PROXY_CLIENT_SECRET: ${KC_GEONODE_GATE_SECRET}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_CATALOGUE_COOKIE_SECRET}
+    # No depends_on: starting the gate must never recreate GeoNode. Start it with --no-deps.
+    ports:
+      - "127.0.0.1:3071:4180"
+
   # The entry point for the organisation's edge reverse proxy: port 4000 on every interface, as the
   # admin asked (the edge uses 192.168.88.15:4000), the only WebATLAS port other machines reach
   # (platform/edge/default.conf). Host network, so it binds the host's port itself and reaches the

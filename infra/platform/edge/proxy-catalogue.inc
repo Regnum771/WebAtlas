@@ -1,0 +1,20 @@
+# To GeoNode's sign-in gate, for webatlas-catalogue.datasphere.id.vn (default.conf, /catalogue/).
+# Host is localhost: the gate passes it on, and GeoNode's nginx answers no other name (444). The
+# public name and scheme travel in X-Forwarded-*, which the gate (--reverse-proxy) uses for its
+# redirects; GeoNode takes its public name from HTTPS_HOST, not from these. X-Forwarded-For carries
+# only the client address nginx resolved (set_real_ip_from).
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host localhost;
+proxy_set_header X-Forwarded-Host webatlas-catalogue.datasphere.id.vn;
+proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-Port 443;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Real-IP $remote_addr;
+# The gate's session cookie and Keycloak's redirects carry large headers.
+proxy_buffer_size 16k;
+proxy_buffers 8 16k;
+# Catalogue uploads (up to 2 GiB) stream through.
+proxy_request_buffering off;
+proxy_read_timeout 300s;
+proxy_send_timeout 300s;

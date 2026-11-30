@@ -57,3 +57,30 @@ OLD_CAT=https://catalogue.webatlas.datasphere.id.vn
 OLD_CAT_URIS="$OLD_CAT/account/geonode_openid_connect/login/callback/ $OLD_CAT $OLD_CAT/*"
 
 update geonode "$CAT/account/geonode_openid_connect/login/callback/" "$CAT" "$CAT/*" "$OLD_CAT_URIS"
+
+# GeoNode's sign-in gate (oauth2-proxy `catalogue-gate`, docker-compose.server.yml): created once, with
+# the secret from infra/.env, like the realm import's `dagster` client (PKCE, and its own audience in
+# the access token, which oauth2-proxy checks). A rerun leaves an existing client as it is.
+GATE_SECRET=$(sed 's/\r$//' "$ENV_FILE" | grep -E '^KC_GEONODE_GATE_SECRET=' | cut -d= -f2-)
+if [ -z "$(kc get clients -r webatlas -q clientId=geonode-gate --fields id | python3 -c 'import json,sys; print("".join(c["id"] for c in json.load(sys.stdin)))')" ]; then
+  [ -n "$GATE_SECRET" ] || { echo "keycloak-clients: KC_GEONODE_GATE_SECRET missing from $ENV_FILE" >&2; exit 1; }
+  python3 -c '
+import json, re, sys
+cat, env_file = sys.argv[1:3]
+# Read here, not passed as an argument: arguments show in `ps` to every user.
+secret = next(l.split("=", 1)[1].strip() for l in open(env_file) if re.match(r"KC_GEONODE_GATE_SECRET=", l))
+print(json.dumps({
+    "clientId": "geonode-gate", "name": "GeoNode sign-in gate", "enabled": True, "protocol": "openid-connect",
+    "publicClient": False, "secret": secret, "standardFlowEnabled": True, "directAccessGrantsEnabled": False,
+    "implicitFlowEnabled": False, "serviceAccountsEnabled": False,
+    "redirectUris": [cat + "/oauth2/callback"], "webOrigins": [cat],
+    "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": cat + "/*"},
+    "protocolMappers": [{"name": "geonode-gate-audience", "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper", "config": {"included.client.audience": "geonode-gate",
+        "id.token.claim": "false", "access.token.claim": "true"}}],
+}))' "$CAT" "$ENV_FILE" \
+    | docker exec -i "$CONTAINER" /opt/keycloak/bin/kcadm.sh create clients -r webatlas -f - --config /tmp/kcadm-public.config >/dev/null
+  echo "keycloak-clients: geonode-gate created"
+else
+  echo "keycloak-clients: geonode-gate exists, left as it is"
+fi
