@@ -48,7 +48,7 @@ Non-goals (later work, listed under "Later"):
 
 | # | Decision |
 |---|---|
-| D1 | Two public hostnames: `webatlas.datasphere.id.vn` (WebATLAS and Keycloak) and `catalogue.webatlas.datasphere.id.vn` (GeoNode). |
+| D1 | Two public hostnames: `webatlas.datasphere.id.vn` (WebATLAS and Keycloak) and `webatlas-catalogue.datasphere.id.vn` (GeoNode). Both are one level under `datasphere.id.vn`, so Cloudflare's free certificate (`*.datasphere.id.vn`) covers them; the first plan, `catalogue.webatlas.datasphere.id.vn`, was two levels deep and was replaced on 2026-11-30. |
 | D2 | The edge proxy terminates TLS and forwards both to one upstream, `http://192.168.88.15:4000`: WebATLAS at `/`, GeoNode at `/catalogue/`. |
 | D3 | An nginx service, `edge`, owns port 4000 and is the only WebATLAS listener other machines can reach. It binds 0.0.0.0, as the organisation's admin asked; the server has no public interface (only the LAN, loopback and Docker's bridges). |
 | D4 | Keycloak is served on the WebATLAS hostname under `/auth/` (`KC_HTTP_RELATIVE_PATH=/auth`). The realm stays `webatlas`. |
@@ -64,7 +64,7 @@ Non-goals (later work, listed under "Later"):
 ```text
 browser ─HTTPS─▶ organisation edge proxy (TLS, two hostnames)
                     │  webatlas.datasphere.id.vn/x            → http://192.168.88.15:4000/x
-                    │  catalogue.webatlas.datasphere.id.vn/x  → http://192.168.88.15:4000/catalogue/x
+                    │  webatlas-catalogue.datasphere.id.vn/x  → http://192.168.88.15:4000/catalogue/x
                     ▼
                nginx "edge" 192.168.88.15:4000  (docker-compose.server.yml, host network)
                     ├── /catalogue/…  → oauth2-proxy 127.0.0.1:3071 → GeoNode 127.0.0.1:18000
@@ -81,7 +81,7 @@ SSH tunnel only: Dagster localhost:3070 · Keycloak admin · GeoServer admin · 
 | Public hostname | Upstream | Health check |
 |---|---|---|
 | `webatlas.datasphere.id.vn` | `http://192.168.88.15:4000/` | `GET /healthz` → 200 `ok` |
-| `catalogue.webatlas.datasphere.id.vn` | `http://192.168.88.15:4000/catalogue/` | `GET /catalogue/healthz` → 200 `ok` |
+| `webatlas-catalogue.datasphere.id.vn` | `http://192.168.88.15:4000/catalogue/` | `GET /catalogue/healthz` → 200 `ok` |
 
 - The `/catalogue` prefix is added by the edge and removed by our nginx. Visitors never see it: GeoNode
   is at the root of its hostname.
@@ -99,7 +99,7 @@ SSH tunnel only: Dagster localhost:3070 · Keycloak admin · GeoServer admin · 
 /healthz                                  → 200 ok, from nginx itself
 
 /catalogue/…                              GeoNode (prefix stripped;
-│                                           Host: catalogue.webatlas.datasphere.id.vn, X-Forwarded-Proto: https)
+│                                           Host: webatlas-catalogue.datasphere.id.vn, X-Forwarded-Proto: https)
 ├── /catalogue/healthz                    → 200 ok
 ├── /catalogue/webatlas-bridge/           → 403 (internal API; the worker reaches django:8000 directly)
 ├── /catalogue/proxy/, /catalogue/gs/     → open until tested as a non-admin user, then blocked if unused
@@ -197,12 +197,12 @@ its own hostname later without changing anything else.
 | Keycloak | `KC_HTTP_RELATIVE_PATH` | `/auth` |
 | | `KC_PROXY_HEADERS` | `xforwarded` |
 | Client `webatlas-api` | redirect URI, web origin, post-logout | `https://webatlas.datasphere.id.vn/api/auth/oidc/callback`, `https://webatlas.datasphere.id.vn`, `https://webatlas.datasphere.id.vn/*` (localhost entries kept) |
-| Client `geonode` | redirect URI, web origin, post-logout | `https://catalogue.webatlas.datasphere.id.vn/account/geonode_openid_connect/login/callback/`, `https://catalogue.webatlas.datasphere.id.vn`, `https://catalogue.webatlas.datasphere.id.vn/*` |
-| Client `geonode-gate` (new) | redirect URI | `https://catalogue.webatlas.datasphere.id.vn/oauth2/callback` |
+| Client `geonode` | redirect URI, web origin, post-logout | `https://webatlas-catalogue.datasphere.id.vn/account/geonode_openid_connect/login/callback/`, `https://webatlas-catalogue.datasphere.id.vn`, `https://webatlas-catalogue.datasphere.id.vn/*` |
+| Client `geonode-gate` (new) | redirect URI | `https://webatlas-catalogue.datasphere.id.vn/oauth2/callback` |
 | Public API (13010) | `WEB_ORIGIN`, `CORS_ORIGIN` | `https://webatlas.datasphere.id.vn` |
 | | `OIDC_ISSUER_URL` | `https://webatlas.datasphere.id.vn/auth/realms/webatlas` |
 | | `OIDC_REDIRECT_URI` | `https://webatlas.datasphere.id.vn/api/auth/oidc/callback` |
-| | `PLATFORM_KEYCLOAK_URL`, `PLATFORM_GEONODE_URL` | `https://webatlas.datasphere.id.vn/auth`, `https://catalogue.webatlas.datasphere.id.vn` |
+| | `PLATFORM_KEYCLOAK_URL`, `PLATFORM_GEONODE_URL` | `https://webatlas.datasphere.id.vn/auth`, `https://webatlas-catalogue.datasphere.id.vn` |
 | | `PASSWORD_LOGIN` | `off` (new setting) |
 | | `OIDC_BACKCHANNEL_URL` | `http://127.0.0.1:8180/auth/realms/webatlas` (new setting: discovery, token and keys internally, with the public issuer in `X-Forwarded-*`) |
 | | `TRUST_PROXY` | `loopback` (new setting: client address from nginx's `X-Forwarded-For`, so the per-address rate limit of 100 requests a minute is per visitor, not shared by all) |
@@ -210,9 +210,9 @@ its own hostname later without changing anything else.
 | | `JWT_SECRET`, `JWT_EXPIRES_IN` | its own key; `1h` |
 | Development API (13001) | `OIDC_ISSUER_URL` | `http://localhost:8180/auth/realms/webatlas` |
 | Web build (public) | `VITE_API_BASE_URL`, `VITE_GEOSERVER_URL` | `https://webatlas.datasphere.id.vn`, `https://webatlas.datasphere.id.vn/geoserver` |
-| GeoNode | `SITEURL` | `https://catalogue.webatlas.datasphere.id.vn/` |
-| | `ALLOWED_HOSTS` | adds `catalogue.webatlas.datasphere.id.vn` |
-| | `GEOSERVER_PUBLIC_LOCATION`, `GEOSERVER_WEB_UI_LOCATION` | `https://catalogue.webatlas.datasphere.id.vn/geoserver/` |
+| GeoNode | `SITEURL` | `https://webatlas-catalogue.datasphere.id.vn/` |
+| | `ALLOWED_HOSTS` | adds `webatlas-catalogue.datasphere.id.vn` |
+| | `GEOSERVER_PUBLIC_LOCATION`, `GEOSERVER_WEB_UI_LOCATION` | `https://webatlas-catalogue.datasphere.id.vn/geoserver/` |
 | | `KEYCLOAK_PUBLIC_REALM_URL`, `KEYCLOAK_INTERNAL_REALM_URL` | `https://webatlas.datasphere.id.vn/auth/realms/webatlas`, `http://keycloak:8080/auth/realms/webatlas` |
 | | `WEBATLAS_WEB_URL` | `https://webatlas.datasphere.id.vn` |
 | | sign-in | redirects to Keycloak without the provider button |

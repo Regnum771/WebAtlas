@@ -12,7 +12,7 @@ CONTAINER=${KEYCLOAK_CONTAINER:-webatlas-keycloak-1}
 # Keycloak's own address inside its container; /auth on this server (KC_HTTP_RELATIVE_PATH).
 SERVER=${KEYCLOAK_SERVER:-http://localhost:8080/auth}
 WEB=https://webatlas.datasphere.id.vn
-CAT=https://catalogue.webatlas.datasphere.id.vn
+CAT=https://webatlas-catalogue.datasphere.id.vn
 
 # infra/.env is not in git; from a worktree, point ENV_FILE at the main checkout's.
 ENV_FILE=${ENV_FILE:-$REPO/infra/.env}
@@ -51,4 +51,9 @@ print(json.dumps({
 LAN="http://192.168.88.15:5173/api/auth/oidc/callback http://192.168.88.15:5173 http://192.168.88.15:5173/*"
 
 update webatlas-api "$WEB/api/auth/oidc/callback" "$WEB" "$WEB/*" "$LAN"
-update geonode "$CAT/account/geonode_openid_connect/login/callback/" "$CAT" "$CAT/*"
+# GeoNode's first planned hostname, two levels deep (catalogue.webatlas.…), which Cloudflare's free
+# certificate does not cover; replaced by webatlas-catalogue.… on 2026-11-30.
+OLD_CAT=https://catalogue.webatlas.datasphere.id.vn
+OLD_CAT_URIS="$OLD_CAT/account/geonode_openid_connect/login/callback/ $OLD_CAT $OLD_CAT/*"
+
+update geonode "$CAT/account/geonode_openid_connect/login/callback/" "$CAT" "$CAT/*" "$OLD_CAT_URIS"
