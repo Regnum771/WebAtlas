@@ -1,8 +1,9 @@
 # Public access: edge entry, hostnames and single sign-on
 
-Status: approved 2026-11-17; build steps 1–3 done on branch `feat/public-access` (the edge serves the
-web app, the public API and GeoServer's map services on 192.168.88.15:4000; nothing is public until
-the edge proxy is switched on).
+Status: approved 2026-11-17; build steps 1–4 and 6 done, merged into `main` on 2026-11-30 (the edge
+serves the web app, the public API and GeoServer's map services on 192.168.88.15:4000; nothing is
+public until the edge proxy is switched on). WebATLAS goes live first; GeoNode (steps 5 and 7)
+follows on its own hostname.
 Builds on `2026-11-09-platform-shell-sso-design.md`, whose local addresses stay as they are for
 development.
 
@@ -237,7 +238,12 @@ Each step that changes the live stack is announced before it runs.
    the edge goes live, with step 5, since a public sign-in address before then would lock them out.
    The hand-made LAN demo (`:5173`) and the quick-tunnel demo were retired the same day.
 5. GeoNode's public address, automatic sign-in and the gate (live; recreates the GeoNode containers).
-6. GeoServer: WPS off (live). WCS stays on.
+6. Done (2026-11-30): GeoServer's WPS off (`<enabled>false</enabled>` in the data directory's
+   `wps.xml`, then `POST /rest/reload`; GeoServer has no REST endpoint for WPS settings). Every WPS
+   address, workspace ones included, answers "Service WPS is disabled". WCS stays on. The public
+   API's `PLATFORM_GEONODE_URL` is unset until step 5, so the hub shows the catalogue as not
+   connected rather than linking to a hostname that does not exist yet. Made-up addresses are a 404
+   on the edge; it falls back to the app only for the app's own pages.
 7. Test `/proxy/` and `/gs/` as a non-admin user (add a remote service, preview a private layer, edit a style); block what is unused.
 8. Restrict port 4000 to the edge proxy's address.
 9. End-to-end check once the edge is switched on: both sites, one sign-in across WebATLAS, GeoNode and Dagster, the blocked paths, and a map export.
