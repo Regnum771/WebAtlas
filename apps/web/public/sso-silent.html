@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>WebATLAS</title>
+</head>
+<body>
+<!--
+  Where a silent sign-in check (the API's /api/auth/oidc/login?silent=1, prompt=none) ends, inside the
+  hidden frame the app opened (entities/session/model/silentSso.ts). It hands the result in the URL
+  fragment (a token, or error=no_session) to the app around it, same origin only, and does nothing else:
+  the full app would load a second map inside the frame. Opened on its own, it goes to the home page.
+-->
+<script>
+(function () {
+  var result = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'webatlas-sso-silent', result: result }, location.origin);
+  } else {
+    location.replace('/');
+  }
+})();
+</script>
+</body>
+</html>

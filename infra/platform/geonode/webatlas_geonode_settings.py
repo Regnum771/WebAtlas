@@ -84,3 +84,8 @@ if SITEURL.startswith("https://"):  # noqa: F405
     # Signing in goes straight to Keycloak (the realm's one session), no provider button.
     LOGIN_URL = f"{_PREFIX}/account/{SOCIALACCOUNT_OIDC_PROVIDER}/login/"
     SOCIALACCOUNT_LOGIN_ON_GET = True
+
+# Silent single sign-on (webatlas_bridge/silent_sso.py): an anonymous page view checks Keycloak with
+# prompt=none, so a user signed in on WebATLAS or Dagster is signed in here without a click.
+if os.environ.get("WEBATLAS_SILENT_SSO", "False") == "True":
+    MIDDLEWARE = (*MIDDLEWARE, "webatlas_bridge.silent_sso.SilentSsoMiddleware")  # noqa: F405
