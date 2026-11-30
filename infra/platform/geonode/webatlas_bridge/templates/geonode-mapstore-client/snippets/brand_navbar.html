@@ -15,7 +15,7 @@
     <a class="wa-gn-mark" href="{{ WEBATLAS_WEB_URL }}/">WebATLAS</a>
     <ul class="wa-gn-nav">
         <li><a href="{{ WEBATLAS_WEB_URL }}/ban-do">{% wa_t "Map" "Bản đồ" %}</a></li>
-        <li><a href="/" aria-current="page">{% wa_t "Catalogue" "Danh mục" %}</a></li>
+        <li><a href="{% url 'home' %}" aria-current="page">{% wa_t "Catalogue" "Danh mục" %}</a></li>
         {% if request.user.is_superuser %}
             <li>
                 <a href="{{ WEBATLAS_DAGSTER_URL }}/" target="_blank" rel="noopener noreferrer">
