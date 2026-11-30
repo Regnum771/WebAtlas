@@ -57,3 +57,30 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] += ["webatlas_bridge.context_proce
 # its owner and group managers only, until a manager or admin approves and publishes it.
 RESOURCE_PUBLISHING = True
 ADMIN_MODERATE_UPLOADS = True
+
+# GeoNode under a path of the WebATLAS hostname: https://webatlas.datasphere.id.vn/catalogue/ (the
+# edge strips /catalogue before GeoNode's nginx; FORCE_SCRIPT_NAME puts it back into every URL Django
+# makes). Only when SITEURL is HTTPS, so a local or SSH-tunnel stack keeps plain HTTP and the root.
+# TLS ends at the edge proxy; GeoNode's nginx (HTTPS_HOST) then tells Django the request was HTTPS,
+# and only that nginx reaches Django, so the header can be believed.
+if SITEURL.startswith("https://"):  # noqa: F405
+    from urllib.parse import urlsplit as _urlsplit
+
+    _SITE = _urlsplit(SITEURL)  # noqa: F405
+    _PREFIX = FORCE_SCRIPT_NAME.rstrip("/")  # noqa: F405  ("" or "/catalogue")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_TRUSTED_ORIGINS = [f"{_SITE.scheme}://{_SITE.netloc}"]
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # GeoNode's own STATIC_URL turns "/catalogue" into "//catalogue/static/" (a host named catalogue).
+    STATIC_URL = f"{_PREFIX}/static/"
+    MEDIA_URL = f"{_PREFIX}/uploaded/"
+    LOCAL_MEDIA_URL = MEDIA_URL
+    # GeoNode's cookies stay under its path: the WebATLAS app on the same host never receives them.
+    SESSION_COOKIE_PATH = f"{_PREFIX}/"
+    CSRF_COOKIE_PATH = f"{_PREFIX}/"
+    LANGUAGE_COOKIE_PATH = f"{_PREFIX}/"
+    # Signing in goes straight to Keycloak (the realm's one session), no provider button.
+    LOGIN_URL = f"{_PREFIX}/account/{SOCIALACCOUNT_OIDC_PROVIDER}/login/"
+    SOCIALACCOUNT_LOGIN_ON_GET = True

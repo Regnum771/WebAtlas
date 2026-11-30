@@ -5,15 +5,17 @@
 #   docker compose -p webatlas -f infra/docker-compose.yml -f infra/docker-compose.platform.yml \
 #     -f infra/docker-compose.server.yml up -d
 services:
-  # GeoNode's nginx. Until webatlas-catalogue.datasphere.id.vn resolves, GeoNode is served on the LAN
-  # at http://192.168.88.15:4001/ (the edge's second listener, platform/edge/default.conf). Its
-  # entrypoint tells Django every request is HTTP_HOST:HTTP_PORT (Host and Origin), however it
-  # arrived. It answers only the server names HTTP_HOST and 127.0.0.1 (any other gets 444): the edge
-  # and the WebATLAS API send 127.0.0.1; the SSH tunnel works as http://127.0.0.1:8000, not localhost.
+  # GeoNode's nginx. GeoNode is served at https://webatlas.datasphere.id.vn/catalogue/ (the edge strips
+  # /catalogue; platform/edge/default.conf). HTTPS_HOST makes its entrypoint tell Django every request
+  # is https://webatlas.datasphere.id.vn (Host, Origin, X-Forwarded-Proto), however it arrived: the
+  # edge, the LAN listener 4001 or the SSH tunnel (http://127.0.0.1:8000). Send it Host: 127.0.0.1:
+  # with HTTPS_HOST set, requests for HTTP_HOST or HTTPS_HOST on port 80 are redirected to https, and
+  # names it does not know get 444. Its 443 listener (a self-signed certificate) is not published.
   geonode:
     ports: !override
       - "127.0.0.1:18000:80"
     environment:
+      HTTPS_HOST: webatlas.datasphere.id.vn
       HTTP_HOST: 192.168.88.15
       HTTP_PORT: "4001"
 
@@ -31,17 +33,19 @@ services:
     tmpfs:
       - /tmp
 
-  # GeoNode at its LAN address, http://192.168.88.15:4001/, until the public catalogue name resolves
-  # (then the switch-over, design build step 5, moves it there). Browsers sign in at the public
-  # issuer, reachable from the LAN; token calls stay on keycloak:8080. Set per service, not in the
-  # shared x-geonode-env, so GeoServer (which also reads that block) is not recreated.
+  # GeoNode at https://webatlas.datasphere.id.vn/catalogue/: FORCE_SCRIPT_NAME puts /catalogue into
+  # every URL Django makes, and the HTTPS settings follow from the https SITEURL
+  # (platform/geonode/webatlas_geonode_settings.py). Browsers sign in at the public issuer; token
+  # calls stay on keycloak:8080. Set per service, not in the shared x-geonode-env, so GeoServer (which
+  # also reads that block) is not recreated.
   django:
     environment: &geonode-site
-      SITEURL: http://192.168.88.15:4001/
-      ALLOWED_HOSTS: "['django', 'geonode', 'localhost', '127.0.0.1', '192.168.88.15']"
-      GEOSERVER_PUBLIC_LOCATION: http://192.168.88.15:4001/geoserver/
-      GEOSERVER_WEB_UI_LOCATION: http://192.168.88.15:4001/geoserver/
-      NGINX_BASE_URL: http://192.168.88.15:4001
+      SITEURL: https://webatlas.datasphere.id.vn/catalogue/
+      FORCE_SCRIPT_NAME: /catalogue
+      ALLOWED_HOSTS: "['django', 'geonode', 'localhost', '127.0.0.1', 'webatlas.datasphere.id.vn']"
+      GEOSERVER_PUBLIC_LOCATION: https://webatlas.datasphere.id.vn/catalogue/geoserver/
+      GEOSERVER_WEB_UI_LOCATION: https://webatlas.datasphere.id.vn/catalogue/geoserver/
+      NGINX_BASE_URL: https://webatlas.datasphere.id.vn/catalogue
       KEYCLOAK_PUBLIC_REALM_URL: https://webatlas.datasphere.id.vn/auth/realms/webatlas
       KEYCLOAK_INTERNAL_REALM_URL: http://keycloak:8080/auth/realms/webatlas
       WEBATLAS_WEB_URL: https://webatlas.datasphere.id.vn

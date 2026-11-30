@@ -61,6 +61,9 @@ update geonode "$CAT/account/geonode_openid_connect/login/callback/" "$CAT" "$CA
 # it does (add them to the removal list of the line above).
 LAN_CAT=http://192.168.88.15:4001
 update geonode "$LAN_CAT/account/geonode_openid_connect/login/callback/" "$LAN_CAT" "$LAN_CAT/*"
+# GeoNode under the WebATLAS hostname (https://webatlas.datasphere.id.vn/catalogue/, FORCE_SCRIPT_NAME).
+PATH_CAT=https://webatlas.datasphere.id.vn/catalogue
+update geonode "$PATH_CAT/account/geonode_openid_connect/login/callback/" "https://webatlas.datasphere.id.vn" "$PATH_CAT/*"
 
 # GeoNode's sign-in gate (oauth2-proxy `catalogue-gate`, docker-compose.server.yml): created once, with
 # the secret from infra/.env, like the realm import's `dagster` client (PKCE, and its own audience in
