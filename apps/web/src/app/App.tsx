@@ -7,6 +7,7 @@ import MapScreen from './MapScreen';
 import DynamicPopup from '../components/DynamicPopup';
 import ProposedEdit from '../features/feature-editing/ProposedEdit';
 import HubRoute from '../pages/trang-chu';
+import NotFoundRoute from '../pages/khong-tim-thay';
 
 // The Quản lý area is rarely visited: keep it out of the main bundle.
 const QuanLyRoute = lazy(() => import('../pages/quan-ly'));
@@ -57,6 +58,8 @@ function App() {
               <Route path="ban-do-ca-nhan" element={<Suspense fallback={loading}><BanDoCaNhan /></Suspense>} />
               <Route path="tu-dien" element={<Suspense fallback={loading}><TuDien /></Suspense>} />
             </Route>
+            {/* Keep in step with the SPA route list in infra/platform/edge/default.conf. */}
+            <Route path="*" element={<NotFoundRoute />} />
           </Routes>
         </div>
       </BrowserRouter>
