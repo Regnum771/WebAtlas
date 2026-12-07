@@ -8,7 +8,9 @@
 # and renamed into place, so a request never sees a half-written folder.
 set -euo pipefail
 
-REPO=$(cd "$(dirname "$0")/../.." && pwd)
+# The checkout to build: this script's own, or WEBATLAS_BUILD_REPO (release.sh builds an older
+# release's checkout with this newer script).
+REPO=${WEBATLAS_BUILD_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
 ROOT=${PUBLIC_WEB_ROOT:-$HOME/webatlas-data/public-web}
 # The root disk is full and shared: Vite and npm temporary files go to /home.
 export TMPDIR=${TMPDIR:-$HOME/.cache/webatlas-build}
