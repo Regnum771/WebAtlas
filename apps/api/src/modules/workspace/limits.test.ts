@@ -5,6 +5,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // The per-route request budgets of the personal reads a map view and a job poll make often, and
 // the bounded wait of a write on a map row another transaction holds (a running import).
@@ -51,7 +52,7 @@ beforeAll(async () => {
   ownerId = row.id;
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: O, password: PW } });
   expect(login.statusCode).toBe(200);
-  token = login.json().token as string;
+  token = sessionTokenOf(login);
 });
 
 afterAll(async () => {

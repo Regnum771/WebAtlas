@@ -37,7 +37,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={4}
         className={cn(
-          "z-[60] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-y-auto rounded-lg border border-solid border-line bg-surface p-1 text-body text-ink shadow-pop",
+          "z-[210] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-y-auto rounded-lg border border-solid border-line bg-surface p-1 text-body text-ink shadow-pop",
           className
         )}
         {...props}

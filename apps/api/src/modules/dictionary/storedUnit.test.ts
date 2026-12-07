@@ -7,6 +7,7 @@ import { hashPassword } from '../../lib/password';
 import { runSync, todayInVietnam } from './sync';
 import { PREVIEW_SOURCES } from './storedUnit';
 import { isBuiltHere } from '../../test/externallyBuilt';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * The stored-unit correction (Plan C Task 6, Ruling 6) on dams.wattage_mw (stored in MW). afterEach
@@ -29,7 +30,7 @@ let token = '';
 async function auth() {
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: ADMIN, password: PW } });
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
   }
   return { authorization: `Bearer ${token}` };
 }

@@ -23,7 +23,7 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-[60] rounded-lg border border-solid border-line bg-surface p-3 text-body text-ink shadow-pop",
+          "z-[210] rounded-lg border border-solid border-line bg-surface p-3 text-body text-ink shadow-pop",
           className
         )}
         {...props}

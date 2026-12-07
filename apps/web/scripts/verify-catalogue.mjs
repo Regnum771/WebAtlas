@@ -339,8 +339,9 @@ async function signInSso(session, { username, password }) {
   await page.waitForSelector('.map-container canvas', { timeout: 180000 });
   await page.waitForSelector('.my-maps .my-maps-buttons', { timeout: 120000 });
   await session.settle();
-  const token = await page.evaluate(() => localStorage.getItem('webatlas.token'));
-  if (!token) throw new Error('signed in, but no token in localStorage');
+  // The session is an HttpOnly cookie no page script can read; the browser itself hands it over.
+  const token = (await page.cookies(API_URL)).find((c) => /^(?:__Host-)?webatlas_session$/.test(c.name))?.value;
+  if (!token) throw new Error('signed in, but no session cookie');
   return token;
 }
 

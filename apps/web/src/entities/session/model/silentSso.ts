@@ -3,7 +3,7 @@ import { API_BASE_URL } from '../../../shared/config';
 /**
  * Sign in once: when someone opens WebATLAS signed out, a hidden frame asks Keycloak, without showing
  * anything (prompt=none), whether they already have a session there (from GeoNode, Dagster or another
- * tab). If so the frame comes back with a WebATLAS token; if not, nothing happens.
+ * tab). If so the API sets the WebATLAS session cookie in that frame; if not, nothing happens.
  *
  * The frame runs the API's /api/auth/oidc/login?silent=1 and ends on /sso-silent.html, which posts the
  * result to this window (same origin only).
@@ -21,7 +21,7 @@ export function shouldCheckSilently(storage: Storage = sessionStorage, now = Dat
   return now - Number(storage.getItem(SILENT_AT_KEY) ?? 0) >= SILENT_INTERVAL_MS;
 }
 
-/** Resolves with the callback's parameters (token, id_token, returnTo) on a session, else null. */
+/** Resolves with the callback's parameters (ok, returnTo) once the API has set the session cookie, else null. */
 export function checkSilently(loginPath: string, win: Window = window): Promise<URLSearchParams | null> {
   return new Promise((resolve) => {
     const doc = win.document;
@@ -45,7 +45,7 @@ export function checkSilently(loginPath: string, win: Window = window): Promise<
       const data = e.data as { type?: unknown; result?: unknown } | null;
       if (!data || data.type !== 'webatlas-sso-silent' || typeof data.result !== 'string') return;
       const params = new URLSearchParams(data.result);
-      finish(params.get('token') ? params : null);
+      finish(params.get('ok') === '1' ? params : null);
     }
     win.addEventListener('message', onMessage);
     const timer = win.setTimeout(() => finish(null), TIMEOUT_MS);

@@ -34,8 +34,12 @@ SOCIALACCOUNT_PROVIDERS = {
 LANGUAGE_CODE = "vi-vn"
 LANGUAGES = (("vi-vn", "Tiếng Việt"), ("en-us", "English"))
 
-# Back to the WebATLAS hub after signing out of GeoNode.
-ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("WEBATLAS_WEB_URL", "/")
+# Signing out is one act across the platform. Signing out of GeoNode lands on WebATLAS with
+# ?dang-xuat=1, which ends the WebATLAS and Keycloak sessions too (session.store.tsx). Signing out of
+# WebATLAS returns from Keycloak through /account/logout/?next=/ (OIDC_POST_LOGOUT_REDIRECT_URI of the
+# API), which ends GeoNode's session on a plain GET and goes on to `next`, so the two never loop.
+ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("WEBATLAS_WEB_URL", "").rstrip("/") + "/?dang-xuat=1"
+ACCOUNT_LOGOUT_ON_GET = True
 
 # The WebATLAS bridge (webatlas_bridge/): registers worker-published coverages as datasets and lists
 # resources for the catalogue sync, behind a shared bearer token. Its URL module includes GeoNode's.
@@ -57,6 +61,13 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] += ["webatlas_bridge.context_proce
 # its owner and group managers only, until a manager or admin approves and publishes it.
 RESOURCE_PUBLISHING = True
 ADMIN_MODERATE_UPLOADS = True
+
+# GeoNode's /proxy/ fetches only from PROXY_ALLOWED_HOSTS and the hosts of registered remote services.
+# GeoNode's defaults also let through ANY host whose URL contains a "needle" (ows, wms, wfs,
+# getcapabilities...), which made it an open relay for anonymous visitors (docs/09 S-23). No needles:
+# a remote server is reached through the proxy once it is registered as a service.
+PROXY_ALLOWED_PARAMS_NEEDLES = ()
+PROXY_ALLOWED_PATH_NEEDLES = ()
 
 # GeoNode under a path of the WebATLAS hostname: https://webatlas.datasphere.id.vn/catalogue/ (the
 # edge strips /catalogue before GeoNode's nginx; FORCE_SCRIPT_NAME puts it back into every URL Django

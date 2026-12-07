@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { setAuthToken } from '../../../shared/api/apiClient';
 import { fetchCatalogueLegend } from '../api/catalogue.api';
 import { addCatalogueLayer, getCatalogue, resetCatalogue } from './catalogue.store';
 import Map from 'ol/Map';
@@ -114,9 +113,8 @@ describe('image loading through fetch', () => {
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
     resetCatalogue();
-    setAuthToken(null);
   });
-  afterEach(() => { vi.unstubAllGlobals(); setAuthToken(null); });
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   const ok = () => ({ ok: true, status: 200, blob: async () => new Blob(['x']) });
   const setup = (id = 'a') => {
@@ -131,17 +129,13 @@ describe('image loading through fetch', () => {
   };
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it('sends the Bearer token when signed in and none when anonymous', async () => {
+  it('sends the session cookie (an unpublished entry is visible to its owner only), never a token', async () => {
     fetchMock.mockResolvedValue(ok());
     const { load } = setup();
-    setAuthToken('tok');
     load();
     await flush();
-    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer tok' });
-    setAuthToken(null);
-    load();
-    await flush();
-    expect(fetchMock.mock.calls[1][1].headers).toEqual({});
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('include');
+    expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
   });
 
   it('sets the blob URL as src and revokes it on load and on error', async () => {
@@ -208,16 +202,13 @@ describe('image loading through fetch', () => {
     expect(catLayers(map)).toHaveLength(0);
   });
 
-  it('the legend is fetched with the token when signed in and without it when anonymous', async () => {
-    setAuthToken('tok');
+  it('the legend is fetched with the session cookie', async () => {
     fetchMock.mockResolvedValue(ok());
     const url = await fetchCatalogueLegend({ id: 'a', layerName: 'geonode:a' });
     expect(url).toBe('blob:1');
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/catalogue\/a\/wms\?.*GetLegendGraphic/);
-    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer tok' });
-    setAuthToken(null);
-    await fetchCatalogueLegend({ id: 'a', layerName: 'geonode:a' });
-    expect(fetchMock.mock.calls[1][1].headers).toEqual({});
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('include');
+    expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
   });
 
   it('an aborted legend request creates no blob', async () => {

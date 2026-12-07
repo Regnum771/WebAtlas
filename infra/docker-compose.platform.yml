@@ -23,10 +23,10 @@ x-geonode-env: &geonode-env
   HTTPS_HOST: ""
   HTTPS_PORT: "443"
   # The shared PostGIS (lean stack). GeoNode's two databases come from infra/platform/postgis.
+  # No POSTGRES_USER / POSTGRES_PASSWORD: GeoNode and GeoServer never need the cluster's superuser
+  # (GeoNode's entrypoint only printed it into the container log), each uses its own role below.
   DATABASE_HOST: db
   DATABASE_PORT: "5432"
-  POSTGRES_USER: ${POSTGRES_USER}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
   GEONODE_DATABASE: geonode
   GEONODE_DATABASE_USER: geonode
   GEONODE_DATABASE_PASSWORD: ${GEONODE_DB_PASSWORD}
@@ -157,7 +157,8 @@ services:
 
   # GeoNode's GeoServer, under the name the WebATLAS map, the API and atlas-data already use.
   geoserver:
-    image: geonode/geoserver:2.28.5-latest
+    # "-latest" tags move: pinned to the build in service since 2026-11 (docs/09 S-08).
+    image: geonode/geoserver:2.28.5-latest@sha256:8ce014d8b72e4518a7ac5a1ebae1a90667d97b6bfafaf0e5215f409b362854b7
     restart: unless-stopped
     depends_on:
       db:
@@ -237,7 +238,8 @@ services:
     volumes: *geonode-volumes
 
   geonode:
-    image: geonode/nginx:1.31.6-latest
+    # Pinned like geoserver above.
+    image: geonode/nginx:1.31.6-latest@sha256:98736196133e4923295c0e93ccb46c0a58a7831a119cc06ded8dcecf2cdbdba4
     restart: unless-stopped
     depends_on:
       - django

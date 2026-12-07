@@ -1,0 +1,9 @@
+[Unit]
+Description=Rotate the WebATLAS logs outside Docker, daily
+
+[Timer]
+OnCalendar=*-*-* 01:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

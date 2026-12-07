@@ -18,7 +18,10 @@ export function safeReturnTo(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
 
-/** /dang-nhap/xong: where the API's SSO callback lands, with the token in the URL fragment. */
+/**
+ * /dang-nhap/xong: where the API's SSO callback lands. The session is already in an HttpOnly cookie;
+ * the URL fragment only says how it went (ok=1 or error=…) and where to go next.
+ */
 export default function SsoCallbackRoute() {
   const { completeSso } = useSession();
   const navigate = useNavigate();
@@ -29,15 +32,14 @@ export default function SsoCallbackRoute() {
     if (started.current) return;
     started.current = true;
     const params = new URLSearchParams(window.location.hash.slice(1));
-    // The fragment never reaches a server, but it stays in history: drop it at once.
+    // The fragment stays in history otherwise: drop it at once.
     window.history.replaceState(null, '', window.location.pathname);
     const failure = params.get('error');
-    const token = params.get('token');
-    if (failure || !token) {
+    if (failure || params.get('ok') !== '1') {
       setError(ERRORS[failure ?? ''] ?? 'Không đăng nhập được. Vui lòng thử lại.');
       return;
     }
-    completeSso(token, params.get('id_token'))
+    completeSso()
       .then(() => navigate(safeReturnTo(params.get('returnTo')), { replace: true }))
       .catch(() => setError('Không đăng nhập được. Vui lòng thử lại.'));
   }, [completeSso, navigate]);

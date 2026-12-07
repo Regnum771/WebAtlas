@@ -9,6 +9,7 @@ import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { storeRoot } from '../workspace/fileStore';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // A3's raster tools run for real on fixture COGs: a personal raster in the file store, and terrain
 // rasters in a temporary TERRAIN_DIR. Users are a3-<who>@webatlas.test.
@@ -26,7 +27,7 @@ async function tokenFor(who: string) {
   if (!tokens.has(who)) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW }, remoteAddress: ADDRESS[who] });
     expect(res.statusCode).toBe(200);
-    tokens.set(who, res.json().token as string);
+    tokens.set(who, sessionTokenOf(res));
   }
   return tokens.get(who)!;
 }

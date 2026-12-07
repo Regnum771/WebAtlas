@@ -1,4 +1,4 @@
-import { apiRequest, ApiError, getAuthToken, notifyUnauthorized } from '../../../shared/api/apiClient';
+import { apiRequest, ApiError, notifyUnauthorized } from '../../../shared/api/apiClient';
 import { API_BASE_URL } from '../../../shared/config';
 import type { Job } from '../../my-maps/api/workspace.api';
 
@@ -122,7 +122,7 @@ export function copyCatalogueItem(id: string, mapId: string): Promise<{ job: Job
 }
 
 /**
- * GETs a catalogue URL with the Bearer token (when signed in) and returns a blob URL for it.
+ * GETs a catalogue URL with the session cookie (when signed in) and returns a blob URL for it.
  * The caller revokes the URL once the image has loaded.
  */
 export async function fetchCatalogueBlob(url: string, signal?: AbortSignal): Promise<string> {
@@ -133,19 +133,16 @@ export async function fetchCatalogueBlob(url: string, signal?: AbortSignal): Pro
   return URL.createObjectURL(blob);
 }
 
-/** GETs a catalogue URL with the token and parses the JSON body (GetFeatureInfo). */
+/** GETs a catalogue URL with the session cookie and parses the JSON body (GetFeatureInfo). */
 export async function fetchCatalogueJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await authorisedGet(url, signal);
   return (await res.json()) as T;
 }
 
 async function authorisedGet(url: string, signal?: AbortSignal): Promise<Response> {
-  const headers: Record<string, string> = {};
-  const token = getAuthToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers, signal });
+    res = await fetch(url, { credentials: 'include', signal });
   } catch (e) {
     throw new ApiError(0, 'NETWORK_ERROR', e instanceof Error ? e.message : 'Network request failed');
   }
@@ -156,7 +153,7 @@ async function authorisedGet(url: string, signal?: AbortSignal): Promise<Respons
   return res;
 }
 
-/** A legend image for the entry, as a blob URL (token-authorized like the map images). Never called for a map or a document: neither has a layer to draw a legend for. */
+/** A legend image for the entry, as a blob URL (authorized by the session cookie like the map images). Never called for a map or a document: neither has a layer to draw a legend for. */
 export function fetchCatalogueLegend(item: Pick<CatalogueItem, 'id' | 'layerName'>, signal?: AbortSignal): Promise<string> {
   if (item.layerName === null) return Promise.reject(new ApiError(404, 'HTTP_ERROR', 'Mục này không có chú giải.'));
   const params = new URLSearchParams({

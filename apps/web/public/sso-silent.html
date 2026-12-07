@@ -9,7 +9,8 @@
 <!--
   Where a silent sign-in check (the API's /api/auth/oidc/login?silent=1, prompt=none) ends, inside the
   hidden frame the app opened (entities/session/model/silentSso.ts). It hands the result in the URL
-  fragment (a token, or error=no_session) to the app around it, same origin only, and does nothing else:
+  fragment (ok=1 once the API has set the session cookie, or error=no_session) to the app around it,
+  same origin only, and does nothing else:
   the full app would load a second map inside the frame. Opened on its own, it goes to the home page.
 -->
 <script>

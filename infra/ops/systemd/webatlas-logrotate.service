@@ -1,0 +1,7 @@
+[Unit]
+Description=Rotate the WebATLAS logs outside Docker
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/mkdir -p %h/webatlas-data/ops
+ExecStart=/usr/sbin/logrotate --state %h/webatlas-data/ops/logrotate.state %h/webatlas/infra/ops/logrotate.conf

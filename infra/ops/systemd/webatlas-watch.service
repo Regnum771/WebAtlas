@@ -1,0 +1,11 @@
+# infra/ops/watch.sh once; started by webatlas-watch.timer. Install (as the user, no root):
+#
+#   ln -s ~/webatlas/infra/ops/systemd/webatlas-*.service ~/webatlas/infra/ops/systemd/webatlas-*.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now webatlas-watch.timer webatlas-logrotate.timer webatlas-account-review.timer
+[Unit]
+Description=WebATLAS health and disk check
+
+[Service]
+Type=oneshot
+ExecStart=%h/webatlas/infra/ops/watch.sh

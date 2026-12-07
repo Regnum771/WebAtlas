@@ -1,0 +1,6 @@
+[Unit]
+Description=WebATLAS monthly account review
+
+[Service]
+Type=oneshot
+ExecStart=%h/webatlas/infra/ops/account-review.sh

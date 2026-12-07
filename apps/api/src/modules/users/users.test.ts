@@ -3,6 +3,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from './repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const app = buildApp();
 const ADMIN = 'users-admin@webatlas.test';
@@ -12,7 +13,7 @@ const created: string[] = [];
 
 async function tokenFor(email: string) {
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: PW } });
-  return res.json().token as string;
+  return sessionTokenOf(res);
 }
 
 beforeAll(async () => {

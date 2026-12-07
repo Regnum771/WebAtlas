@@ -6,6 +6,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const app = buildApp();
 const LAYER = 'dams';
@@ -40,7 +41,7 @@ async function tokenFor(who: string) {
   if (cached) return cached;
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
   expect(res.statusCode).toBe(200);
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(who, token);
   return token;
 }

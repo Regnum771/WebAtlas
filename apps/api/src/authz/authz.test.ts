@@ -9,6 +9,7 @@ import type { CurrentUser } from '../types/fastify';
 import { loadGrants } from './grants';
 import { getUnitTree, invalidateUnitTree } from './unitTree';
 import { assertCan, requireAdmin, requirePermission } from './assert';
+import { sessionTokenOf } from '../test/sessionToken';
 
 const app = buildApp();
 const PW = 'authz-pass-123';
@@ -30,7 +31,7 @@ async function tokenFor(email: string) {
   const cached = tokens.get(email);
   if (cached) return cached;
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: PW } });
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(email, token);
   return token;
 }
@@ -117,13 +118,13 @@ describe('grants per request', () => {
   it('login returns grants and isAdmin', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: ADMIN, password: PW } });
     expect(res.statusCode).toBe(200);
-    tokens.set(ADMIN, res.json().token);
+    tokens.set(ADMIN, sessionTokenOf(res));
     expect(res.json().user.isAdmin).toBe(true);
     expect(res.json().user.grants).toEqual([]);
 
     const viewer = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: MULTI, password: PW } });
     expect(viewer.statusCode).toBe(200);
-    tokens.set(MULTI, viewer.json().token);
+    tokens.set(MULTI, sessionTokenOf(viewer));
     expect(viewer.json().user.isAdmin).toBe(false);
     expect(viewer.json().user.grants).toContainEqual({ permission: 'feature.update', unit: '48' });
     expect(viewer.json().user.password_hash).toBeUndefined();

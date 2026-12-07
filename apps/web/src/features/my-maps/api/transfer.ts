@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../../../shared/config';
-import { ApiError, getAuthToken, notifyUnauthorized } from '../../../shared/api/apiClient';
+import { ApiError, CSRF_HEADER, notifyUnauthorized } from '../../../shared/api/apiClient';
 import type { Upload } from './workspace.api';
 
 const BASE = `${API_BASE_URL}/api/workspace`;
@@ -34,8 +34,9 @@ export function uploadFile(file: File, onProgress: (fraction: number) => void, s
     }
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${BASE}/uploads`);
-    const token = getAuthToken();
-    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    // The session cookie goes with it; the header marks the write as the web app's own (CSRF).
+    xhr.withCredentials = true;
+    xhr.setRequestHeader(CSRF_HEADER, '1');
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
     };
@@ -77,12 +78,9 @@ function filenameFrom(header: string | null): string {
 
 /** An authorized fetch of a succeeded export's file. */
 export async function downloadJobFile(jobId: string): Promise<{ blob: Blob; filename: string }> {
-  const headers: Record<string, string> = {};
-  const token = getAuthToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${BASE}/jobs/${jobId}/download`, { headers });
+    res = await fetch(`${BASE}/jobs/${jobId}/download`, { credentials: 'include' });
   } catch (e) {
     throw new ApiError(0, 'NETWORK_ERROR', e instanceof Error ? e.message : 'Network request failed');
   }

@@ -8,6 +8,7 @@ import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { unlinkInStore } from './fileStore';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * Opt-in (WORKER_E2E=1): upload, import, export and download through the API, with the real
@@ -124,7 +125,7 @@ describe.skipIf(process.env.WORKER_E2E !== '1')('worker end to end', () => {
     ownerId = row.id;
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: O, password: PW } });
     expect(login.statusCode).toBe(200);
-    token = login.json().token as string;
+    token = sessionTokenOf(login);
   });
 
   afterAll(async () => {

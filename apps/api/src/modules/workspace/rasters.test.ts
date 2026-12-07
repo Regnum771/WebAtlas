@@ -10,6 +10,7 @@ import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { unlinkInStore } from './fileStore';
 import { parseRange } from './rasters';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // A fresh store under the OS temp directory for this file; the previous value is restored after.
 const previousStoreDir = process.env.WORKSPACE_FILES_DIR;
@@ -39,7 +40,7 @@ async function tokenFor(who: string) {
   if (cached) return cached;
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
   expect(res.statusCode).toBe(200);
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(who, token);
   return token;
 }

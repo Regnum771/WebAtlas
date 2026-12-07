@@ -3,6 +3,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const app = buildApp();
 const PW = 'unassigned-pass-123';
@@ -19,7 +20,7 @@ async function auth(email: string) {
   let token = tokens.get(email);
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: PW } });
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(email, token);
   }
   return { authorization: `Bearer ${token}` };

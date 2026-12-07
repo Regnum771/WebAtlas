@@ -17,6 +17,7 @@ import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { config } from '../../config/env';
 import type { MapContext } from '@webatlas/shared';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 let app: ReturnType<typeof buildApp>;
 let savedApiKey: string | undefined;
@@ -51,7 +52,7 @@ beforeAll(async () => {
     url: '/api/auth/login',
     payload: { email: EMAIL, password: PW },
   });
-  token = (res.json() as { token: string }).token;
+  token = sessionTokenOf(res);
 
   if (!(await repo.findByEmailWithHash(EMAIL_B))) {
     await repo.insert({ email: EMAIL_B, password_hash: await hashPassword(PW_B), full_name: 'assistant-viewer-b', role: 'viewer' });
@@ -61,7 +62,7 @@ beforeAll(async () => {
     url: '/api/auth/login',
     payload: { email: EMAIL_B, password: PW_B },
   });
-  tokenB = (resB.json() as { token: string }).token;
+  tokenB = sessionTokenOf(resB);
 });
 afterAll(async () => {
   const repo = usersRepository(getPool());

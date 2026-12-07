@@ -14,6 +14,7 @@ import { uploadsService } from '../workspace/uploads';
 import { deleteExpiredFiles } from '../workspace/cleanup';
 import { catalogueUploadsService } from './uploads';
 import { canDownload, canView } from './access';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const previousStoreDir = process.env.WORKSPACE_FILES_DIR;
 const STORE = mkdtempSync(path.join(os.tmpdir(), 's1-catalogue-'));
@@ -41,7 +42,7 @@ async function auth(who: string) {
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
     expect(res.statusCode).toBe(200);
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(who, token);
   }
   return { authorization: `Bearer ${token}` };

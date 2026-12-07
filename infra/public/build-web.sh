@@ -30,9 +30,12 @@ fi
 chmod -R a+rX "$STAGE"
 git -C "$REPO" rev-parse --short HEAD > "$STAGE/.commit"
 
-# Swap: rename the old build aside, the new one into place, then remove the old one.
-if [ -d "$ROOT/current" ]; then mv "$ROOT/current" "$ROOT/.old-$$"; fi
+# Swap: the running build becomes previous/ (one step back: infra/public/rollback-web.sh), the new
+# one current/. Only the build before that is removed.
+if [ -d "$ROOT/previous" ]; then mv "$ROOT/previous" "$ROOT/.old-$$"; fi
+if [ -d "$ROOT/current" ]; then mv "$ROOT/current" "$ROOT/previous"; fi
 mv "$STAGE" "$ROOT/current"
 trap - EXIT
 rm -rf "$ROOT/.old-$$"
-echo "build-web: published $(cat "$ROOT/current/.commit") to $ROOT/current"
+echo "build-web: published $(cat "$ROOT/current/.commit") to $ROOT/current" \
+  "(previous: $(cat "$ROOT/previous/.commit" 2>/dev/null || echo none))"

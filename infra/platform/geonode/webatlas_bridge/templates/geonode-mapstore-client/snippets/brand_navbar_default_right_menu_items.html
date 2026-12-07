@@ -1,4 +1,4 @@
-{% comment %}WebATLAS: GeoNode's brand_navbar_default_right_menu_items.html (geonode_mapstore_client 5.0.3) with every root link built from reverse('home'), so it stays under /catalogue/ when GeoNode is served there (FORCE_SCRIPT_NAME). Otherwise unchanged.{% endcomment %}
+{% comment %}WebATLAS: GeoNode's brand_navbar_default_right_menu_items.html (geonode_mapstore_client 5.0.3) with every root link built from reverse('home'), so it stays under /catalogue/ when GeoNode is served there (FORCE_SCRIPT_NAME), and Log out without ?next= (single sign-out, webatlas_geonode_settings.py). Otherwise unchanged.{% endcomment %}
 {% load get_menu_json %}
 {% load avatar_tags %}
 {% load i18n %}
@@ -41,7 +41,8 @@
                     <li><a  href="{{ gn }}help/">{% trans "Help" %}</a></li>
                     <li role="separator" class="divider"></li>
                 {% endif %}
-                <li><a href="{{ gn }}account/logout/?next={{ gn }}">{% trans "Log out" %}</a></li>
+                {# No ?next=: ACCOUNT_LOGOUT_REDIRECT_URL takes over, which signs out of WebATLAS and Keycloak too. #}
+                <li><a href="{{ gn }}account/logout/">{% trans "Log out" %}</a></li>
             </ul>
         </div>
     </li>
