@@ -13,6 +13,9 @@
 set -euo pipefail
 
 REPO=${WEBATLAS_REPO:-$HOME/webatlas}
+# build-web.sh and rollback-web.sh are taken from here, not from the release checkout: an older
+# release may not have them, or have a build-web.sh that drops the previous build.
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REL=${WEBATLAS_RELEASE_DIR:-$HOME/webatlas-release}
 STATE=${WEBATLAS_RELEASE_STATE:-$HOME/webatlas-data/release}
 WEB=${PUBLIC_WEB_ROOT:-$HOME/webatlas-data/public-web}
@@ -71,11 +74,13 @@ case "${1:-}" in
     cur=$(cat "$STATE/current")
     say "rolling back ${cur:0:7} -> ${prev:0:7}"
     checkout "$prev"
-    # The previous web build is kept (build-web.sh): swap it back rather than rebuild, if it is that release's.
-    if [ "$(cat "$WEB/previous/.commit" 2>/dev/null)" = "$(git -C "$REL" rev-parse --short HEAD)" ]; then
-      "$REL/infra/public/rollback-web.sh"
+    # The previous web build is kept (build-web.sh): swap it back rather than rebuild, if the web app
+    # it was built from is the same as this release's.
+    kept=$(cat "$WEB/previous/.commit" 2>/dev/null || true)
+    if [ -n "$kept" ] && git -C "$REPO" diff --quiet "$kept" "$prev" -- apps/web packages/shared packages/theme 2>/dev/null; then
+      "$HERE/rollback-web.sh"
     else
-      "$REL/infra/public/build-web.sh"
+      WEBATLAS_BUILD_REPO="$REL" "$HERE/build-web.sh"
     fi
     echo "$cur" > "$STATE/previous"
     echo "$prev" > "$STATE/current"
@@ -90,7 +95,7 @@ case "${1:-}" in
     cur=$(cat "$STATE/current" 2>/dev/null || true)
     say "publishing ${sha:0:7}${cur:+ (was ${cur:0:7})}"
     checkout "$sha"
-    "$REL/infra/public/build-web.sh"
+    WEBATLAS_BUILD_REPO="$REL" "$HERE/build-web.sh"
     if [ -n "$cur" ] && [ "$cur" != "$sha" ]; then echo "$cur" > "$STATE/previous"; fi
     echo "$sha" > "$STATE/current"
     restart_api
