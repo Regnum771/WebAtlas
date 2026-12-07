@@ -14,6 +14,9 @@
      100  top bar
      110  search results
      200  dialog
+     210  menu, popover, select list (shared/ui/shadcn): opened from the top bar, a routed page
+          or a dialog, so above all three (at 60 the account menu opened under the hub page)
+     220  tooltip
    .app-shell, .map-stage and .map-stage-map must NOT create a stacking context (no z-index,
    transform, filter, isolation or contain): routed pages and the feature popup
    are their siblings and stack against their children by this scale. */

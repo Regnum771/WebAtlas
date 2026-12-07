@@ -19,7 +19,7 @@ function TooltipContent({
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
-        className={cn("z-[70] rounded-sm bg-ink px-2 py-1 text-label text-surface", className)}
+        className={cn("z-[220] rounded-sm bg-ink px-2 py-1 text-label text-surface", className)}
         {...props}
       />
     </TooltipPrimitive.Portal>
