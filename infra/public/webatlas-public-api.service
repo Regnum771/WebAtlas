@@ -5,15 +5,17 @@
 #   loginctl enable-linger ngoquockhanh   # once, so it starts at boot without a login
 #
 # Settings: /home/ngoquockhanh/webatlas-data/public-api.env (see public-api.env.example).
-# A drop-in (systemctl --user edit webatlas-public-api) may point WorkingDirectory at a worktree
-# while a branch is under test.
+# The code is the release checkout ~/webatlas-release, which infra/public/release.sh moves from one
+# release to the next (and back): not ~/webatlas, whose working tree the stack mounts its
+# configuration from. A drop-in (systemctl --user edit webatlas-public-api) may point
+# WorkingDirectory at a worktree while a branch is under test.
 
 [Unit]
 Description=WebATLAS public API (127.0.0.1:13010)
 After=network-online.target
 
 [Service]
-WorkingDirectory=%h/webatlas/apps/api
+WorkingDirectory=%h/webatlas-release/apps/api
 EnvironmentFile=%h/webatlas-data/public-api.env
 # dotenv reads the same file, so no checkout's apps/api/.env can add development settings.
 Environment=DOTENV_CONFIG_PATH=%h/webatlas-data/public-api.env

@@ -1,0 +1,32 @@
+# Development on the server (aircsrv15), apart from production (docs/09 S-24): a PostGIS of its own on
+# 127.0.0.1:15433, so a migration run while developing never reaches the production database.
+# Database roles belong to a whole PostgreSQL cluster (migration 1000000000008 sets
+# webatlas_assistant's password), which is why this is a separate cluster and not a second database
+# in production's. Sign-in for development uses the realm webatlas-dev of the shared Keycloak.
+#
+#   docker compose -p webatlas-dev -f infra/docker-compose.dev-server.yml \
+#     --env-file ~/webatlas-data/dev.env up -d
+#
+# ~/webatlas-data/dev.env (mode 600, outside Git) holds DEV_POSTGRES_PASSWORD; apps/api/.env on the
+# server points at this database and that realm.
+name: webatlas-dev
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: webatlas
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:?set in ~/webatlas-data/dev.env}
+      POSTGRES_DB: webatlas
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      # On /home, like production's: the root disk is small and shared.
+      - /home/ngoquockhanh/webatlas-data/dev/db_data:/var/lib/postgresql/data
+      - ./postgis/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U webatlas -d webatlas"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
