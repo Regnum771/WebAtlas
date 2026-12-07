@@ -13,6 +13,14 @@ import { checkSilently, shouldCheckSilently, SILENT_AT_KEY, SILENT_OFF_KEY } fro
 export const METHOD_KEY = 'webatlas.signInMethod';
 /** Where tokens used to be kept, before the session moved into a cookie; removed on sight. */
 export const LEGACY_KEYS = ['webatlas.token', 'webatlas.idToken'] as const;
+/**
+ * ?dang-xuat=1 on any page signs out of everything: GeoNode's own sign-out lands here
+ * (ACCOUNT_LOGOUT_REDIRECT_URL in webatlas_geonode_settings.py), so the WebATLAS and Keycloak sessions
+ * end with it.
+ */
+export const SIGN_OUT_PARAM = 'dang-xuat';
+
+const askedToSignOut = () => new URLSearchParams(window.location.search).get(SIGN_OUT_PARAM) === '1';
 
 type Status = 'anonymous' | 'authenticating' | 'authenticated';
 
@@ -32,8 +40,9 @@ const SessionContext = createContext<SessionContextValue | undefined>(undefined)
 const storedMethod = (): SignInMethod => (localStorage.getItem(METHOD_KEY) === 'sso' ? 'sso' : 'local');
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [signingOut] = useState(askedToSignOut);
   const [status, setStatus] = useState<Status>(() =>
-    localStorage.getItem(METHOD_KEY) ? 'authenticating' : 'anonymous'
+    localStorage.getItem(METHOD_KEY) && !signingOut ? 'authenticating' : 'anonymous'
   );
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [method, setMethod] = useState<SignInMethod>(storedMethod);
@@ -46,15 +55,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }, []);
 
-  const logout = useCallback(() => {
+  const signOut = useCallback((everywhere: boolean) => {
     // Signing out means it: no silent sign-in in this tab until the user signs in again.
     sessionStorage.setItem(SILENT_OFF_KEY, '1');
     clear();
     // The API clears the session cookie; after an SSO sign-in it also says where Keycloak's ends.
-    void logoutRequest()
+    void logoutRequest(everywhere)
       .then(({ endSessionUrl }) => { if (endSessionUrl) window.location.assign(endSessionUrl); })
       .catch(() => { /* signed out here; the cookie and Keycloak's session end on their own timeout */ });
   }, [clear]);
+  const logout = useCallback(() => signOut(false), [signOut]);
+
+  // Sent here by GeoNode's sign-out: drop the parameter and sign out of everything.
+  useEffect(() => {
+    if (!signingOut) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete(SIGN_OUT_PARAM);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    signOut(true);
+  }, [signingOut, signOut]);
 
   // apiClient calls this on any 401 (expired/invalid token mid-session).
   useEffect(() => { onUnauthorized(clear); }, [clear]);
@@ -92,12 +111,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Rehydrate once on mount: with the hint, ask the API who the session cookie belongs to.
   useEffect(() => {
     for (const key of LEGACY_KEYS) localStorage.removeItem(key);
-    if (!localStorage.getItem(METHOD_KEY)) return;
+    if (signingOut || !localStorage.getItem(METHOD_KEY)) return;
     setStatus('authenticating');
     fetchMe()
       .then((user) => { setCurrentUser(user); setStatus('authenticated'); })
       .catch(() => { clear(); });
-  }, [clear]);
+  }, [clear, signingOut]);
 
   // Sign in once (silentSso.ts): signed out, at most every few minutes per tab, ask Keycloak in a hidden
   // frame whether the user already has a session (GeoNode, Dagster, another tab); if so, sign in

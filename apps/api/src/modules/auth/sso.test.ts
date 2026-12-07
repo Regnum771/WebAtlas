@@ -22,7 +22,7 @@ let lastTokenRequest: URLSearchParams | null = null;
 const CLIENT = 'webatlas-api';
 const SECRET = 'client-secret';
 const EMAIL_DOMAIN = '@sso.webatlas.test';
-const OIDC_ENV = ['OIDC_ISSUER_URL', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI', 'WEB_ORIGIN', 'OIDC_BACKCHANNEL_URL'] as const;
+const OIDC_ENV = ['OIDC_ISSUER_URL', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI', 'WEB_ORIGIN', 'OIDC_BACKCHANNEL_URL', 'OIDC_POST_LOGOUT_REDIRECT_URI'] as const;
 /** The forwarded headers of every request the provider saw, in order; reset by each test. */
 const seenForwarded: (string | undefined)[] = [];
 
@@ -293,7 +293,29 @@ describe('SSO sign-out', () => {
     const end = new URL(res.json().endSessionUrl);
     expect(end.origin + end.pathname).toBe(`${issuer}/logout`);
     expect(end.searchParams.get('id_token_hint')).toBe(idToken);
+    expect(end.searchParams.get('post_logout_redirect_uri')).toBe('http://localhost:5173/');
     expect(sessionOf(res)).toEqual({ session: null, idToken: null });
+  });
+
+  it('returns through OIDC_POST_LOGOUT_REDIRECT_URI when set (GeoNode sharing the origin)', async () => {
+    setEnv();
+    process.env.OIDC_POST_LOGOUT_REDIRECT_URI = 'http://localhost:5173/catalogue/account/logout/?next=/';
+    const { session, idToken } = await roundTrip({ sub: 'sub-out2', email: `out2${EMAIL_DOMAIN}`, email_verified: true });
+    const cookie = `${session}; webatlas_idt=${encodeURIComponent(String(idToken))}`;
+    const res = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie, 'x-webatlas-request': '1' } });
+    expect(new URL(res.json().endSessionUrl).searchParams.get('post_logout_redirect_uri'))
+      .toBe('http://localhost:5173/catalogue/account/logout/?next=/');
+  });
+
+  it('without an SSO session here, ends the provider session only when asked to sign out everywhere', async () => {
+    setEnv();
+    const plain = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { 'x-webatlas-request': '1' } });
+    expect(plain.json()).toEqual({ endSessionUrl: null });
+    const everywhere = await app.inject({ method: 'POST', url: '/api/auth/logout?everywhere=1', headers: { 'x-webatlas-request': '1' } });
+    const end = new URL(everywhere.json().endSessionUrl);
+    expect(end.origin + end.pathname).toBe(`${issuer}/logout`);
+    expect(end.searchParams.get('id_token_hint')).toBeNull();
+    expect(end.searchParams.get('client_id')).toBe(CLIENT);
   });
 });
 

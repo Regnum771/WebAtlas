@@ -62,6 +62,7 @@ describe('session store', () => {
     expect(result.current.currentUser).toBeNull();
     expect(localStorage.getItem(METHOD_KEY)).toBeNull();
     expect(logoutRequest).toHaveBeenCalledTimes(1);
+    expect(logoutRequest).toHaveBeenCalledWith(false);
   });
 
   it('rehydrates the cookie session via fetchMe when the hint says it was signed in', async () => {
@@ -103,6 +104,27 @@ describe('session store', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('?dang-xuat=1 (GeoNode signed out) signs out everywhere instead of rehydrating', async () => {
+    localStorage.setItem(METHOD_KEY, 'sso');
+    mocked(fetchMe).mockResolvedValue(ADMIN);
+    mocked(logoutRequest).mockResolvedValue({ endSessionUrl: 'http://kc/logout?client_id=webatlas-api' });
+    window.history.pushState(null, '', '/ban-do?dang-xuat=1&x=2');
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    try {
+      const { result } = renderHook(() => useSession(), { wrapper });
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('http://kc/logout?client_id=webatlas-api'));
+      expect(logoutRequest).toHaveBeenCalledWith(true);
+      expect(fetchMe).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('anonymous');
+      expect(sessionStorage.getItem(SILENT_OFF_KEY)).toBe('1');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/ban-do?x=2');
+    window.history.pushState(null, '', '/');
   });
 
   it('a 401 forgets an SSO session without leaving for Keycloak', async () => {

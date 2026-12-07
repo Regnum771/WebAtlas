@@ -34,8 +34,12 @@ SOCIALACCOUNT_PROVIDERS = {
 LANGUAGE_CODE = "vi-vn"
 LANGUAGES = (("vi-vn", "Tiếng Việt"), ("en-us", "English"))
 
-# Back to the WebATLAS hub after signing out of GeoNode.
-ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("WEBATLAS_WEB_URL", "/")
+# Signing out is one act across the platform. Signing out of GeoNode lands on WebATLAS with
+# ?dang-xuat=1, which ends the WebATLAS and Keycloak sessions too (session.store.tsx). Signing out of
+# WebATLAS returns from Keycloak through /account/logout/?next=/ (OIDC_POST_LOGOUT_REDIRECT_URI of the
+# API), which ends GeoNode's session on a plain GET and goes on to `next`, so the two never loop.
+ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("WEBATLAS_WEB_URL", "").rstrip("/") + "/?dang-xuat=1"
+ACCOUNT_LOGOUT_ON_GET = True
 
 # The WebATLAS bridge (webatlas_bridge/): registers worker-published coverages as datasets and lists
 # resources for the catalogue sync, behind a shared bearer token. Its URL module includes GeoNode's.

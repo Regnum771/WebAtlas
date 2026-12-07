@@ -70,21 +70,22 @@ export default async function authRoutes(app: FastifyInstance) {
   /**
    * Signing out: the session cookies go, and the answer says where to end the Keycloak session too
    * (with the ID token as id_token_hint, which only this cookie still holds). A POST, so the CSRF
-   * header guards it like any other write.
+   * header guards it like any other write. ?everywhere=1 (signing out started in GeoNode) ends the
+   * Keycloak session even without an SSO session here: Keycloak then asks the user to confirm.
    */
-  app.post('/logout', async (req, reply) => {
+  app.post<{ Querystring: { everywhere?: string } }>('/logout', async (req, reply) => {
     const secure = isSecure(req);
     const idToken = readIdToken(req);
     appendCookies(reply, clearSessionCookies(secure));
     reply.header('cache-control', 'no-store');
     let endSessionUrl: string | null = null;
     const s = sso();
-    if (s && idToken) {
+    if (s && (idToken || req.query.everywhere === '1')) {
       try {
         const base = await s.c.endSessionUrl();
         if (base) {
           const url = new URL(base);
-          url.searchParams.set('id_token_hint', idToken);
+          if (idToken) url.searchParams.set('id_token_hint', idToken);
           endSessionUrl = url.toString();
         }
       } catch (e) {

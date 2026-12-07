@@ -152,13 +152,13 @@ export function oidcClient(cfg: OidcConfig, fetchFn: typeof fetch = fetch) {
       return url.toString();
     },
 
-    /** The provider's sign-out, returning to the web app; the caller adds id_token_hint. */
+    /** The provider's sign-out, returning to postLogoutRedirectUri; the caller adds id_token_hint. */
     async endSessionUrl(): Promise<string | null> {
       const d = await discover();
       if (!d.end_session_endpoint) return null;
       const url = new URL(d.end_session_endpoint);
       url.searchParams.set('client_id', cfg.clientId);
-      url.searchParams.set('post_logout_redirect_uri', `${cfg.webOrigin}/`);
+      url.searchParams.set('post_logout_redirect_uri', cfg.postLogoutRedirectUri);
       return url.toString();
     },
 

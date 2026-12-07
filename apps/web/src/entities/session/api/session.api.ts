@@ -9,10 +9,11 @@ export function loginRequest(c: LoginCredentials): Promise<{ user: CurrentUser }
 
 /**
  * Ends the session: the API clears its cookies and says where to end the Keycloak session too
- * (null after a password sign-in, or when the provider is unreachable).
+ * (null after a password sign-in, or when the provider is unreachable). `everywhere`: end the Keycloak
+ * session even when this app holds no SSO session (signing out started in GeoNode).
  */
-export function logoutRequest(): Promise<{ endSessionUrl: string | null }> {
-  return apiRequest('/api/auth/logout', { method: 'POST' });
+export function logoutRequest(everywhere = false): Promise<{ endSessionUrl: string | null }> {
+  return apiRequest(everywhere ? '/api/auth/logout?everywhere=1' : '/api/auth/logout', { method: 'POST' });
 }
 
 export async function fetchMe(): Promise<CurrentUser> {

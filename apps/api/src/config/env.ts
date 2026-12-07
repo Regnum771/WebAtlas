@@ -76,6 +76,13 @@ const OidcEnv = z.object({
    * KC_PROXY_HEADERS=xforwarded) still answers as the public issuer. Browsers keep the public address.
    */
   OIDC_BACKCHANNEL_URL: OptionalUrl,
+  /**
+   * Optional. Where Keycloak sends the browser after signing out; default the web app's root. On the
+   * server GeoNode shares the origin, so this passes through GeoNode's own sign-out on the way back:
+   * https://webatlas.datasphere.id.vn/catalogue/account/logout/?next=/ (it must match the client's
+   * post-logout redirect URIs).
+   */
+  OIDC_POST_LOGOUT_REDIRECT_URI: OptionalUrl,
 });
 
 export interface OidcConfig {
@@ -84,6 +91,8 @@ export interface OidcConfig {
   clientSecret: string;
   redirectUri: string;
   webOrigin: string;
+  /** Where Keycloak's sign-out returns the browser (OIDC_POST_LOGOUT_REDIRECT_URI, else webOrigin + '/'). */
+  postLogoutRedirectUri: string;
   /** The issuer's internal address for server-to-server calls (OIDC_BACKCHANNEL_URL); absent: the issuer itself. */
   backchannel?: string;
 }
@@ -91,12 +100,14 @@ export interface OidcConfig {
 export function oidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig | null {
   const e = OidcEnv.parse(env);
   if (!e.OIDC_ISSUER_URL || !e.OIDC_CLIENT_ID || !e.OIDC_CLIENT_SECRET || !e.OIDC_REDIRECT_URI) return null;
+  const webOrigin = e.WEB_ORIGIN.replace(/\/+$/, '');
   return {
     issuer: e.OIDC_ISSUER_URL.replace(/\/+$/, ''),
     clientId: e.OIDC_CLIENT_ID,
     clientSecret: e.OIDC_CLIENT_SECRET,
     redirectUri: e.OIDC_REDIRECT_URI,
-    webOrigin: e.WEB_ORIGIN.replace(/\/+$/, ''),
+    webOrigin,
+    postLogoutRedirectUri: e.OIDC_POST_LOGOUT_REDIRECT_URI || `${webOrigin}/`,
     ...(e.OIDC_BACKCHANNEL_URL ? { backchannel: e.OIDC_BACKCHANNEL_URL.replace(/\/+$/, '') } : {}),
   };
 }
