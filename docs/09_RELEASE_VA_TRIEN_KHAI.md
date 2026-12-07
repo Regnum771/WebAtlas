@@ -161,11 +161,25 @@ trên LAN ở `http://192.168.88.15:4001`; edge nghe thêm `0.0.0.0:4001`. Máy 
 | Xoá tài khoản thử `step7-nonadmin` của GeoNode | ✅ (G-5) |
 | Khoá 4 tài khoản quản trị dùng để kiểm thử (`verify-review@example.com`, `kiem.thu.*`, `tap.duot.*`); còn 3 quản trị đang hoạt động | ✅ (P-04) |
 
-Nhánh `fix/release-security` (chưa merge, chưa triển khai) gồm: phiên đăng nhập trong cookie `HttpOnly`
+Nhánh `fix/release-security` (merge vào `main`, triển khai 07/12, xem dưới) gồm: phiên đăng nhập trong cookie `HttpOnly`
 (S-17), chặn đường vào quản trị GeoServer qua GeoNode và bỏ header Basic, đóng relay `/proxy/` (S-23),
 HSTS cho trang tĩnh (S-03), ghim image (S-08), release từ checkout riêng có rollback (R-14, R-15), giám
 sát (S-26), xoay vòng log (S-25), rà soát tài khoản hằng tháng (P-09), PostGIS riêng cho phát triển
 (S-24). Bản trước khi đổi nằm ở `~/webatlas-data/rollback/2026-12-07/`.
+
+Triển khai ngày 07/12 (08:59–09:11 UTC), `main` `61e6aa5` rồi `fe9beb8`:
+
+| Bước | Kết quả |
+|---|---|
+| `~/webatlas` lên `main`; `OIDC_POST_LOGOUT_REDIRECT_URI` vào `public-api.env`; `release.sh` tạo `~/webatlas-release`, dựng web, khởi động lại API | ✅ API chạy từ `~/webatlas-release/apps/api`; bản build trước `fac9169` được giữ |
+| Tạo lại `edge`, `geoserver`, `django`, `celery`, `geonode`, `keycloak`, `redis` | ✅ mọi kiểm tra của `watch.sh` đạt; mọi người đăng xuất một lần |
+| Cài `webatlas-watch`, `webatlas-logrotate`, `webatlas-account-review` (systemd user timer) | ✅ |
+| GeoNode lưu địa chỉ cũ `http://localhost:8000` (27 dataset, 626 link, bản đồ): `manage.py migrate_baseurl` sang `https://webatlas.datasphere.id.vn/catalogue`; sao lưu CSDL `geonode` trước | ✅ trình xem bản đồ nhận đúng địa chỉ lớp |
+| Trình xem của GeoNode tải ~80 tệp script; lớp chặn tần suất của Cloudflare trả 429 khi tệp chưa có trong cache của Cloudflare. Edge phục vụ thẳng `/static/` (bỏ chuyển hướng) | ✅ khi cache đã có (0 lần 429); ⚠️ lần tải đầu sau khi cache hết hạn vẫn có thể bị 429: nhờ quản trị viên miễn `/static/`, `/catalogue/static/` khỏi giới hạn |
+| Đăng xuất một lần: WebATLAS → Keycloak → GeoNode (`/catalogue/account/logout/?next=/`); GeoNode → WebATLAS `?dang-xuat=1` | ✅ kiểm bằng Chrome |
+| Menu tài khoản, popover, danh sách chọn lên z-index 210 (trước 60, mở dưới trang chủ) | ✅ |
+| Diễn tập rollback: `release.sh rollback` về `263c61b` (web đổi chỗ, không dựng lại) rồi `release.sh fe9beb8` | ✅ 4 giây về, 10 giây lên lại; API 200 suốt |
+| PostGIS phát triển (`webatlas-dev-db-1`, 15433) và realm `webatlas-dev` | ✅ production vẫn 41 migration |
 
 ## 3. Release checklist
 
@@ -194,8 +208,8 @@ Bảng dưới đây dùng làm biên bản cho mỗi lần release. Cột "30/1
 | R-11 | Build web từ commit release | `infra/public/build-web.sh` chạy trong checkout của commit đó | ✅ |
 | R-12 | Bản build không trỏ về `localhost` | Script tự từ chối nếu thấy `localhost:3001` hoặc `:8080` | ✅ |
 | R-13 | Bản build ghi commit | `cat ~/webatlas-data/public-web/current/.commit` | ✅ |
-| R-14 | Bản build trước được giữ để rollback | `build-web.sh` giữ `previous/`; `rollback-web.sh` đổi chỗ (nhánh `fix/release-security`) | ⚠️ chờ triển khai |
-| R-15 | API chạy từ một commit cố định | `infra/public/release.sh <commit>`: API và bản build web từ `~/webatlas-release`; `release.sh rollback` về release trước (nhánh `fix/release-security`) | ⚠️ chờ triển khai |
+| R-14 | Bản build trước được giữ để rollback | `build-web.sh` giữ `previous/`; `rollback-web.sh` đổi chỗ current/previous | ✅ diễn tập 07/12 |
+| R-15 | API chạy từ một commit cố định | `infra/public/release.sh <commit>`: API và bản build web từ `~/webatlas-release`; `release.sh rollback` về release trước, `release.sh status` | ✅ diễn tập 07/12 (§2.7) |
 
 ### 3.3 Migration
 
@@ -248,12 +262,12 @@ và lúc tải lại).
 |---|---|---|:---:|
 | S-01 | Chỉ cổng 4000 nghe trên mọi interface; mọi service khác bind `127.0.0.1` | `ss -ltn`; phần `ports` của Compose | ✅ |
 | S-02 | Cổng 4000 chỉ nhận request từ edge proxy; nginx chỉ tin `X-Forwarded-For` từ edge | `allow`/`deny`, `set_real_ip_from` trong `default.conf` | ⚠️ đang tin mọi dải private; chờ IP edge (bước 8) |
-| S-03 | TLS kết thúc ở edge; HSTS | API gửi `Strict-Transport-Security: max-age=15552000; includeSubDomains`; trang tĩnh gửi từ nhánh `fix/release-security` (`static-headers.inc`) | ⚠️ chờ triển khai |
+| S-03 | TLS kết thúc ở edge; HSTS | API và trang tĩnh (`static-headers.inc`) gửi `Strict-Transport-Security: max-age=15552000; includeSubDomains` | ✅ |
 | S-04 | Header bảo mật | Trang tĩnh: `nosniff`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN`; API: helmet (CSP, COOP, CORP, `nosniff`) | ✅ |
 | S-05 | CORS chỉ cho địa chỉ công khai | `CORS_ORIGIN=https://webatlas.datasphere.id.vn` | ✅ |
 | S-06 | Bí mật không nằm trong Git; file env quyền 600 | `infra/.env`, `apps/api/.env` trong `.gitignore`; `public-api.env` ngoài repo; cả ba quyền 600 | ✅ |
 | S-07 | Địa chỉ không tồn tại không lộ ứng dụng | 404 ở edge | ✅ |
-| S-08 | Image ghim phiên bản | `geonode/geoserver` và `geonode/nginx` ghim digest đang chạy (nhánh `fix/release-security`); `geonode/geoserver_data` (chỉ dùng khi cài mới) chưa ghim | ⚠️ chờ triển khai |
+| S-08 | Image ghim phiên bản | `geonode/geoserver` và `geonode/nginx` ghim digest đang chạy; `geonode/geoserver_data` (chỉ dùng khi cài mới) chưa ghim | ✅ |
 | S-28 | Không còn mật khẩu mặc định | Quản trị GeoServer, vai trò PostgreSQL `webatlas` (superuser) và `webatlas_assistant` là `change_me_dev` tới 2026-12-07, đã đổi (§2.7). GeoNode và GeoServer không còn nhận mật khẩu superuser (nhánh `fix/release-security`) | ✅ |
 
 ### 4.2 Xác thực và phiên
@@ -268,7 +282,7 @@ và lúc tải lại).
 | S-14 | Keycloak chạy chế độ production trên CSDL bền | Đang `start-dev --import-realm`, CSDL H2 trong `~/webatlas-data/keycloak_data` | ❌ |
 | S-15 | Console quản trị Keycloak chỉ qua SSH tunnel | `/auth/admin/`, `/auth/realms/master/` trả 403 ở edge | ✅ |
 | S-16 | Không còn tài khoản dùng chung | Keycloak có `demo` (tài khoản phát triển, mật khẩu trong `infra/.env`) và `khach.demo` (khách) | ⚠️ chờ quyết định |
-| S-17 | Token không đọc được từ script trên trang | GeoNode cùng origin từ 30/11 nên script trong nội dung GeoNode đọc được token trong `localStorage`. Nhánh `fix/release-security`: cookie `__Host-webatlas_session` (`HttpOnly`, `SameSite=Lax`), yêu cầu ghi phải có header `X-WebAtlas-Request`. Còn lại: script cùng origin vẫn gọi API thay người dùng khi trang đang mở | ⚠️ chờ triển khai |
+| S-17 | Token không đọc được từ script trên trang | Cookie `__Host-webatlas_session`, `__Host-webatlas_idt` (`HttpOnly`, `SameSite=Lax`); `localStorage` chỉ còn gợi ý cách đăng nhập; yêu cầu ghi phải có header `X-WebAtlas-Request`. Còn lại: script cùng origin (nội dung GeoNode) vẫn gọi API thay người dùng khi trang đang mở | ✅ kiểm bằng Chrome 07/12 |
 
 ### 4.3 Dữ liệu và dịch vụ bản đồ
 
@@ -284,15 +298,15 @@ và lúc tải lại).
 |---|---|---|:---:|
 | S-21 | Người dùng GeoNode đã đăng nhập (không phải quản trị) không đọc, không sửa được cấu hình GeoServer | `security/rest.properties` cho `IS_AUTHENTICATED_FULLY` đọc và ghi `/rest/workspaces/**`, `/rest/layers/**`, `/rest/styles/**`, `/rest/imports/**`. Đo ngày 30/11: đọc được thông số kết nối CSDL `geonode_data` (mật khẩu mã hoá `crypt1`, khoá cố định nên giải được), tạo được datastore (201), sửa được cấu hình lớp riêng tư (200). Sửa: `rest.properties` chỉ cho `ROLE_ADMINISTRATOR` (30/11), mật khẩu `geonode_data` đổi (07/12), edge chặn `web`, `rest`, `gwc/rest`, `j_spring_security_check` và bỏ header Basic qua GeoNode (nhánh `fix/release-security`) | ✅ |
 | S-22 | `/proxy/` không chạm được địa chỉ nội bộ | `is_safe_url` chặn loopback và dải private; 6 địa chỉ nội bộ đều 403; đăng ký dịch vụ từ xa với địa chỉ nội bộ bị từ chối | ✅ |
-| S-23 | `/proxy/` không là open relay | Ẩn danh tải được mọi host công khai nếu URL chứa `ows`, `getcapabilities`… (`PROXY_ALLOWED_*_NEEDLES` mặc định của GeoNode). Nhánh `fix/release-security` bỏ hai danh sách đó: chỉ còn `PROXY_ALLOWED_HOSTS` và dịch vụ đã đăng ký | ⚠️ chờ triển khai |
+| S-23 | `/proxy/` không là open relay | `webatlas_bridge/apps.py` làm rỗng `PROXY_ALLOWED_*_NEEDLES` sau khi `geonode_mapstore_client` thêm vào: chỉ còn `PROXY_ALLOWED_HOSTS` và dịch vụ đã đăng ký. Kiểm 07/12: host ngoài 403, GeoServer của mình 200 | ✅ |
 
 ### 4.5 Hạ tầng
 
 | Mã | Hạng mục | Căn cứ | Trạng thái |
 |---|---|---|:---:|
-| S-24 | Production tách khỏi phát triển | `apps/api/.env` trên máy chủ (API 13001) trỏ vào CSDL production. Vai trò PostgreSQL là của cả cluster (migration 8 đặt mật khẩu `webatlas_assistant`), nên phát triển cần cluster riêng: `infra/docker-compose.dev-server.yml` (cổng 15433) và realm `webatlas-dev` | ⚠️ chờ triển khai |
-| S-25 | Xoay vòng log | Docker: `daemon.json` 20 MB × 3, container tạo lại ngày 07/12 đã nhận; `edge`, `keycloak`, `redis`, `dagster-*` nhận khi tạo lại. `public-api.log`, `ops.log`: `infra/ops/logrotate.conf` (nhánh `fix/release-security`) | ⚠️ chờ triển khai |
-| S-26 | Phát hiện service dừng, đĩa sắp đầy | `infra/ops/watch.sh` mỗi 5 phút: container, API, edge, GeoServer, Keycloak, GeoNode, địa chỉ công khai, dung lượng `/` và `/home`; báo khi hỏng và khi hết. Chạy thử ngày 07/12: đạt. Kênh báo (webhook hoặc Telegram) chưa chọn: hiện chỉ ghi `ops.log` | ⚠️ chờ triển khai và kênh báo |
+| S-24 | Production tách khỏi phát triển | Vai trò PostgreSQL là của cả cluster (migration 8 đặt mật khẩu `webatlas_assistant`), nên phát triển có cluster riêng: `webatlas-dev-db-1` (`infra/docker-compose.dev-server.yml`, 127.0.0.1:15433, 41 migration) và realm `webatlas-dev`; cấu hình sẵn ở `~/webatlas-data/apps-api.env.dev`. `apps/api/.env` trên máy chủ **vẫn trỏ production**: các lệnh `npm run atlas:*` đọc tệp này để nạp dữ liệu, đổi tệp là đổi cách nạp dữ liệu production | ⚠️ chờ quyết định đổi `apps/api/.env` |
+| S-25 | Xoay vòng log | Docker: `daemon.json` 20 MB × 3; mọi container đã nhận trừ `dagster-*` (không tạo lại, xem S-27). `public-api.log`, `ops.log`: `webatlas-logrotate.timer` hằng ngày | ✅ trừ `dagster-*` |
+| S-26 | Phát hiện service dừng, đĩa sắp đầy | `webatlas-watch.timer` mỗi 5 phút (`infra/ops/watch.sh`): container, API, edge, GeoServer, Keycloak, GeoNode, địa chỉ công khai, dung lượng `/` và `/home`; báo khi hỏng, khi hết, nhắc lại mỗi 6 giờ. Kênh báo (webhook hoặc Telegram, `~/webatlas-data/ops.env`) chưa chọn: hiện chỉ ghi `~/webatlas-data/logs/ops.log` | ⚠️ chờ kênh báo |
 | S-27 | Container không ghi vào root disk khi tạo lại | Rà ngày 07/12: Keycloak (`lib/quarkus`, dựng lại mỗi lần khởi động) và GeoServer (log, temp của Tomcat, ~60 MB) không giữ dữ liệu. **Dagster giữ lịch sử chạy (`history/`, 3,4 GB) và lịch (`schedules/`) trong lớp ghi của container `dagster-daemon`**, chỉ `storage/` là volume: tạo lại container là mất lịch sử, và giao diện Dagster (container khác) không thấy các lần chạy đó | ❌ không tạo lại `dagster-*` trước khi chuyển hai thư mục ra volume |
 | S-29 | Log container không chứa bí mật | Entrypoint của GeoNode in `POSTGRES_PASSWORD`, `DATABASE_URL`, `GEODATABASE_URL`; entrypoint của GeoServer in mật khẩu `geonode_data`. Nhánh `fix/release-security` bỏ mật khẩu superuser khỏi hai container đó; hai mật khẩu còn lại vẫn in ra. Đọc log cần quyền nhóm `docker` (tương đương root, cũng đọc được biến môi trường) | ⚠️ không đưa `docker logs` vào báo cáo hay gói chuyển máy |
 
@@ -326,7 +340,7 @@ Mô hình chi tiết ở [`runbooks/permissions-and-groups.md`](runbooks/permiss
 | P-06 | Lớp riêng tư của GeoNode do GeoServer tự thi hành quyền | GeoFence; đo ngày 30/11 | ✅ |
 | P-07 | Danh mục chưa xuất bản chỉ qua proxy của API, có kiểm quyền | `/api/catalogue/:id/wms` | ✅ |
 | P-08 | Người dùng GeoNode thường không có quyền quản trị GeoServer | Như S-21 | ✅ |
-| P-09 | Rà soát định kỳ tài khoản và vai trò | `infra/ops/account-review.sh`, ngày 1 hằng tháng: báo cáo tài khoản WebATLAS, nhóm quyền, Keycloak, GeoNode, GeoServer vào `~/webatlas-data/reports/` | ⚠️ chờ triển khai |
+| P-09 | Rà soát định kỳ tài khoản và vai trò | `webatlas-account-review.timer` ngày 1 hằng tháng (`infra/ops/account-review.sh`): báo cáo vào `~/webatlas-data/reports/`. Lần đầu 07/12: 3 quản trị đang hoạt động | ✅ |
 
 ## 6. Sao lưu và khôi phục
 
@@ -411,10 +425,9 @@ Trước khi chuyển runtime: SHA đang chạy (`cat ~/webatlas-data/public-web
 `git rev-parse HEAD`), bản sao của mọi tệp cấu hình ngoài Git sẽ đổi (env, `wps.xml`, `rest.properties`,
 drop-in systemd) trong `~/webatlas-data/rollback/<ngày>/`, và tên bản sao lưu tạo ngay trước migration.
 
-### 7.4 Rollback chưa được diễn tập
+### 7.4 Diễn tập rollback
 
-Chưa có lần diễn tập rollback nào. Lần release kế tiếp nên diễn tập rollback bản build web và API trên
-worktree phát triển (cổng 5177, 13002) trước.
+Diễn tập lần đầu ngày 2026-12-07 trên production (§2.7): `release.sh rollback` 4 giây, `release.sh <commit>` 10 giây.
 
 ### 7.5 Điểm rollback hiện tại (2026-11-30)
 
