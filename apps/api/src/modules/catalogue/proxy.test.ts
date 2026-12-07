@@ -5,6 +5,7 @@ import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { setGeoserverFetch, UPSTREAM_FAILED, type GeoserverFetch } from './proxy';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * The map-image proxy, GET /api/catalogue/:id/wms. GeoServer is a fake fetch (setGeoserverFetch):
@@ -44,7 +45,7 @@ async function auth(who: string) {
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
     expect(res.statusCode).toBe(200);
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(who, token);
   }
   return { authorization: `Bearer ${token}` };

@@ -116,7 +116,20 @@ async function roundTrip(claims: Record<string, unknown>, returnTo = '/ban-do') 
   });
   expect(back.statusCode).toBe(303);
   const location = new URL(String(back.headers.location));
-  return { authorize, location, fragment: new URLSearchParams(location.hash.slice(1)) };
+  return { authorize, location, fragment: new URLSearchParams(location.hash.slice(1)), ...sessionOf(back) };
+}
+
+/** The session the callback set: the cookie header a browser sends back, and the ID token cookie. */
+function sessionOf(res: { headers: Record<string, unknown> }): { session: string | null; idToken: string | null } {
+  const raw = res.headers['set-cookie'];
+  const list = raw === undefined ? [] : Array.isArray(raw) ? raw.map(String) : [String(raw)];
+  const value = (name: string) => {
+    const c = list.find((x) => x.startsWith(`${name}=`));
+    const v = c ? decodeURIComponent(c.split(';')[0].slice(name.length + 1)) : '';
+    return v === '' ? null : v;
+  };
+  const token = value('webatlas_session');
+  return { session: token ? `webatlas_session=${token}` : null, idToken: value('webatlas_idt') };
 }
 
 describe('SSO configuration', () => {
@@ -150,10 +163,10 @@ describe('SSO back channel', () => {
     process.env.OIDC_ISSUER_URL = PUBLIC;
     process.env.OIDC_BACKCHANNEL_URL = issuer; // the provider's real address stands in for keycloak:8080
 
-    const { authorize, fragment } = await roundTrip({ sub: 'sub-bc', email: `bc${EMAIL_DOMAIN}`, email_verified: true });
+    const { authorize, session } = await roundTrip({ sub: 'sub-bc', email: `bc${EMAIL_DOMAIN}`, email_verified: true });
     // The browser is sent to the public address, never to the internal one.
     expect(authorize.origin + authorize.pathname).toBe(`${PUBLIC}/auth`);
-    expect(fragment.get('token')).toBeTruthy();
+    expect(session).toBeTruthy();
     // Every server-to-server call (discovery, token, keys) reached the provider, saying which public address it serves.
     expect(seenForwarded.length).toBeGreaterThanOrEqual(3);
     expect(seenForwarded.every((f) => f === 'https://webatlas.example.test')).toBe(true);
@@ -183,15 +196,18 @@ describe('SSO round trip', () => {
     expect(cookie).toContain('Path=/api/auth/oidc');
   });
 
-  it('creates a reader on a first sign-in and hands a working token back in the fragment', async () => {
+  it('creates a reader on a first sign-in into an HttpOnly session cookie; the fragment carries no token', async () => {
     setEnv();
     const email = `moi${EMAIL_DOMAIN}`;
-    const { location, fragment } = await roundTrip({ sub: 'sub-new', email, email_verified: true, name: 'Người Mới' });
+    const { location, fragment, session, idToken } = await roundTrip({ sub: 'sub-new', email, email_verified: true, name: 'Người Mới' });
     expect(location.origin + location.pathname).toBe('http://localhost:5173/dang-nhap/xong');
+    expect(fragment.get('ok')).toBe('1');
     expect(fragment.get('returnTo')).toBe('/ban-do');
-    expect(fragment.get('id_token')).toBeTruthy();
+    expect(fragment.get('token')).toBeNull();
+    expect(fragment.get('id_token')).toBeNull();
+    expect(idToken).toBeTruthy();
     expect(lastTokenRequest?.get('code_verifier')).toBeTruthy();
-    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `Bearer ${fragment.get('token')}` } });
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: String(session) } });
     expect(me.statusCode).toBe(200);
     expect(me.json().user).toMatchObject({ email, role: 'viewer', isAdmin: false });
     const { rows } = await getPool().query(`SELECT oidc_subject, password_hash, full_name FROM app.users WHERE email = $1`, [email]);
@@ -213,20 +229,20 @@ describe('SSO round trip', () => {
       `INSERT INTO app.users (email, password_hash, full_name, role) VALUES ($1, $2, 'Có Sẵn', 'admin')`,
       [email, await hashPassword('pw-123456')],
     );
-    const { fragment } = await roundTrip({ sub: 'sub-link', email: email.toUpperCase(), email_verified: true });
-    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `Bearer ${fragment.get('token')}` } });
+    const { session } = await roundTrip({ sub: 'sub-link', email: email.toUpperCase(), email_verified: true });
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: String(session) } });
     expect(me.json().user).toMatchObject({ email, role: 'admin' });
     const again = await roundTrip({ sub: 'sub-link', email: 'changed-at-provider@x.test', email_verified: true });
-    expect(again.fragment.get('token')).toBeTruthy();
+    expect(again.session).toBeTruthy();
   });
 
   it('refuses to link by an unverified email', async () => {
     setEnv();
     const email = `chua-xac-minh${EMAIL_DOMAIN}`;
     await getPool().query(`INSERT INTO app.users (email, password_hash, role) VALUES ($1, $2, 'admin')`, [email, await hashPassword('pw-123456')]);
-    const { fragment } = await roundTrip({ sub: 'sub-attacker', email, email_verified: false });
+    const { fragment, session } = await roundTrip({ sub: 'sub-attacker', email, email_verified: false });
     expect(fragment.get('error')).toBe('email');
-    expect(fragment.get('token')).toBeNull();
+    expect(session).toBeNull();
   });
 
   it('refuses an email already linked to another subject, and a deactivated account', async () => {
@@ -267,6 +283,20 @@ describe('SSO round trip', () => {
   });
 });
 
+describe('SSO sign-out', () => {
+  it('clears the session and ends the provider session with the ID token as hint', async () => {
+    setEnv();
+    const { session, idToken } = await roundTrip({ sub: 'sub-out', email: `out${EMAIL_DOMAIN}`, email_verified: true });
+    const cookie = `${session}; webatlas_idt=${encodeURIComponent(String(idToken))}`;
+    const res = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie, 'x-webatlas-request': '1' } });
+    expect(res.statusCode).toBe(200);
+    const end = new URL(res.json().endSessionUrl);
+    expect(end.origin + end.pathname).toBe(`${issuer}/logout`);
+    expect(end.searchParams.get('id_token_hint')).toBe(idToken);
+    expect(sessionOf(res)).toEqual({ session: null, idToken: null });
+  });
+});
+
 describe('silent sign-in (prompt=none)', () => {
   async function silentStart(returnTo = '/ban-do') {
     setEnv();
@@ -296,7 +326,8 @@ describe('silent sign-in (prompt=none)', () => {
     const { page, fragment } = fragmentOf(res);
     expect(page).toBe('/sso-silent.html');
     expect(fragment.get('error')).toBe('no_session');
-    expect(fragment.get('token')).toBeNull();
+    expect(fragment.get('ok')).toBeNull();
+    expect(sessionOf(res).session).toBeNull();
   });
 
   it('stays on the silent page when the state cookie is gone', async () => {
@@ -312,7 +343,9 @@ describe('silent sign-in (prompt=none)', () => {
     const res = await app.inject({ method: 'GET', url: `/api/auth/oidc/callback?code=${code}&state=${state}`, headers: { cookie } });
     const { page, fragment } = fragmentOf(res);
     expect(page).toBe('/sso-silent.html');
-    expect(fragment.get('token')).toBeTruthy();
+    expect(fragment.get('ok')).toBe('1');
+    expect(fragment.get('token')).toBeNull();
     expect(fragment.get('returnTo')).toBe('/du-lieu');
+    expect(sessionOf(res).session).toBeTruthy();
   });
 });

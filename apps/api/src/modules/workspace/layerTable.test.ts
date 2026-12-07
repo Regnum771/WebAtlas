@@ -6,6 +6,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // The layer table query (POST .../layers/:layerId/query) run for real, on every personal layer
 // kind: a drawn free layer (declared fields), an imported one (no declared fields) and an edit
@@ -34,7 +35,7 @@ async function tokenFor(who: string) {
     method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW }, remoteAddress: ADDRESS[who],
   });
   expect(res.statusCode).toBe(200);
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(who, token);
   return token;
 }

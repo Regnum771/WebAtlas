@@ -5,6 +5,7 @@ import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { runSync } from './sync';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * Listed values (Plan C Task 6): adding a code to an open list (stations.station_type) and the
@@ -35,7 +36,7 @@ async function auth(email: string) {
   let token = tokens.get(email);
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: PW } });
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(email, token);
   }
   return { authorization: `Bearer ${token}` };

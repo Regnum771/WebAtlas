@@ -29,7 +29,6 @@ import { CATALOGUE_LAYER_PROP, syncCatalogueLayers } from '../../catalogue/model
 import { addCatalogueLayer, getCatalogue, resetCatalogue } from '../../catalogue/model/catalogue.store';
 import { useCatalogueHover } from '../../catalogue/model/useCatalogueHover';
 import type { CatalogueItem } from '../../catalogue/api/catalogue.api';
-import { setAuthToken } from '../../../shared/api/apiClient';
 import { isPersonalLayer } from '../../map/model/overlayLayers';
 import type { LayerSummary } from '../api/workspace.api';
 import { PERSONAL_CATALOGUE_PROP, syncPersonalLayers, type PersonalLayerEntry } from './personalLayers';
@@ -54,7 +53,6 @@ const freeLayers = (map: Map) =>
 
 beforeEach(() => {
   catalogueSync.mockClear();
-  setAuthToken(null);
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
 });
 

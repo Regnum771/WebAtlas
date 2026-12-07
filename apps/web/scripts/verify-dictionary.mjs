@@ -128,7 +128,7 @@ async function api(method, path, token, body) {
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* not JSON */ }
-  return { status: res.status, json };
+  return { status: res.status, json, cookies: res.headers.getSetCookie() };
 }
 
 /** A call that must answer 200; anything else stops the step with the API's answer. */
@@ -141,7 +141,10 @@ async function ok(method, path, token, body) {
 async function login({ email, password }) {
   const res = await api('POST', '/api/auth/login', null, { email, password });
   if (res.status !== 200) throw new Error(`API login for ${email} answered ${res.status}`);
-  return res.json.token;
+  // The API puts the token in its HttpOnly session cookie; this script sends it back as a Bearer header.
+  const session = res.cookies.find((c) => /^(?:__Host-)?webatlas_session=[^;]/.test(c));
+  if (!session) throw new Error(`API login for ${email} set no session cookie`);
+  return decodeURIComponent(session.split(';')[0].split('=').slice(1).join('='));
 }
 
 const WS = '/api/workspace';

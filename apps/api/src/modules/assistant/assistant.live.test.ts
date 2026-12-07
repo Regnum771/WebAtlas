@@ -12,6 +12,7 @@ import { config } from '../../config/env';
 import { buildApp } from '../../server';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const HTTP_EMAIL = 'assistant-live-http@webatlas.test';
 const HTTP_PW = 'assistant-live-pass-789';
@@ -124,7 +125,7 @@ maybe('intent routing (live model)', () => {
         url: '/api/auth/login',
         payload: { email: HTTP_EMAIL, password: HTTP_PW },
       });
-      const httpToken = (login.json() as { token: string }).token;
+      const httpToken = sessionTokenOf(login);
 
       const res = await app.inject({
         method: 'POST',

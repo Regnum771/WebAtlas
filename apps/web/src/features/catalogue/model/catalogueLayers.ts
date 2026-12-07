@@ -13,7 +13,7 @@ export const CATALOGUE_LAYER_PROP = 'catalogueId';
 const ABORT_PROP = 'catalogueAbort';
 
 /**
- * An image load function for one layer. It loads through fetch so the Bearer token goes with it
+ * An image load function for one layer. It loads through fetch so the session cookie goes with it
  * (an unpublished entry is visible to its owner only). A new request aborts the previous one, so
  * a superseded image never lands; the blob URL is revoked once the image has loaded or failed.
  * A failure goes to `onFailed` (the scope decides what a 404/403 means).

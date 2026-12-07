@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { setAuthToken, ApiError, onUnauthorized } from '../../../shared/api/apiClient';
+import { ApiError, onUnauthorized } from '../../../shared/api/apiClient';
 import { uploadFile, downloadJobFile, saveBlob, REVOKE_DELAY_MS } from './transfer';
 
 class FakeXhr {
@@ -13,6 +13,7 @@ class FakeXhr {
   method = '';
   url = '';
   headers: Record<string, string> = {};
+  withCredentials = false;
   body: unknown;
   aborted = false;
   constructor() { FakeXhr.last = this; }
@@ -23,8 +24,7 @@ class FakeXhr {
 }
 
 describe('uploadFile', () => {
-  beforeEach(() => { vi.stubGlobal('XMLHttpRequest', FakeXhr); setAuthToken('tok'); });
-  afterEach(() => { setAuthToken(null); });
+  beforeEach(() => { vi.stubGlobal('XMLHttpRequest', FakeXhr); });
 
   it('reports progress, resolves the upload, and an abort rejects with ABORTED', async () => {
     const file = new File(['abc'], 'a.zip');
@@ -33,7 +33,10 @@ describe('uploadFile', () => {
     const xhr = FakeXhr.last;
     expect(xhr.method).toBe('POST');
     expect(xhr.url).toMatch(/\/api\/workspace\/uploads$/);
-    expect(xhr.headers.Authorization).toBe('Bearer tok');
+    // The session cookie goes with it, marked as the web app's own write; no token.
+    expect(xhr.withCredentials).toBe(true);
+    expect(xhr.headers['X-WebAtlas-Request']).toBe('1');
+    expect(xhr.headers.Authorization).toBeUndefined();
     expect((xhr.body as FormData).get('file')).toBeInstanceOf(File);
     xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 });
     expect(progress).toHaveBeenCalledWith(0.25);
@@ -80,10 +83,7 @@ describe('uploadFile', () => {
 });
 
 describe('downloadJobFile', () => {
-  afterEach(() => { setAuthToken(null); });
-
-  it('sends the token and reads filename* from Content-Disposition', async () => {
-    setAuthToken('tok');
+  it('sends the session cookie and reads filename* from Content-Disposition', async () => {
     const blob = new Blob(['x']);
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true, status: 200,
@@ -96,7 +96,8 @@ describe('downloadJobFile', () => {
     expect(r.blob).toBe(blob);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toMatch(/\/api\/workspace\/jobs\/j1\/download$/);
-    expect(init.headers.Authorization).toBe('Bearer tok');
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toBeUndefined();
   });
 
   it('falls back to filename="…" and then to ban-do', async () => {

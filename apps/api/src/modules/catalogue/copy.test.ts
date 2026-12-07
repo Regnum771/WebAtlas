@@ -12,6 +12,7 @@ import { IMPORT_MAX_ROWS, IMPORT_STEPS } from '../workspace/jobs';
 import { MAP_NOT_FOUND } from '../workspace/access';
 import { setGeoserverFetch, type GeoserverFetch } from './proxy';
 import { COPY_FAILED, LINK_ONLY, NO_DOWNLOAD } from './copy';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * "Sao vào Bản của tôi", POST /api/catalogue/:id/copy. GeoServer is a fake fetch
@@ -69,7 +70,7 @@ async function auth(who: string) {
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
     expect(res.statusCode).toBe(200);
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(who, token);
   }
   return { authorization: `Bearer ${token}` };

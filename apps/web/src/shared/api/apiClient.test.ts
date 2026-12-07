@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { apiRequest, ApiError, setAuthToken, onUnauthorized } from './apiClient';
+import { apiRequest, ApiError, onUnauthorized } from './apiClient';
 
 function mockFetchOnce(status: number, body: unknown, ok = status >= 200 && status < 300) {
   return vi.fn().mockResolvedValue({
@@ -9,16 +9,28 @@ function mockFetchOnce(status: number, body: unknown, ok = status >= 200 && stat
 }
 
 describe('apiClient', () => {
-  beforeEach(() => { setAuthToken(null); });
+  beforeEach(() => { vi.unstubAllGlobals(); });
 
-  it('injects the bearer token and returns parsed JSON on 2xx', async () => {
+  it('sends the session cookie, never a token, and returns parsed JSON on 2xx', async () => {
     const fetchMock = mockFetchOnce(200, { user: { id: '1' } });
     vi.stubGlobal('fetch', fetchMock);
-    setAuthToken('tok123');
     const data = await apiRequest<{ user: { id: string } }>('/api/auth/me');
     expect(data.user.id).toBe('1');
     const [, init] = fetchMock.mock.calls[0];
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok123');
+    expect(init.credentials).toBe('include');
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    // A read needs no CSRF header (and so no CORS preflight in development).
+    expect((init.headers as Record<string, string>)['X-WebAtlas-Request']).toBeUndefined();
+  });
+
+  it('marks every write as coming from the web app (CSRF header)', async () => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const fetchMock = mockFetchOnce(200, {});
+      vi.stubGlobal('fetch', fetchMock);
+      await apiRequest('/x', { method });
+      const [, init] = fetchMock.mock.calls[0];
+      expect((init.headers as Record<string, string>)['X-WebAtlas-Request']).toBe('1');
+    }
   });
 
   it('maps the error envelope to ApiError on non-2xx', async () => {

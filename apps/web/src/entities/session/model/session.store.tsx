@@ -1,14 +1,18 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import { setAuthToken, onUnauthorized } from '../../../shared/api/apiClient';
-import { loginRequest, fetchMe, fetchAuthConfig } from '../api/session.api';
+import { onUnauthorized } from '../../../shared/api/apiClient';
+import { loginRequest, logoutRequest, fetchMe, fetchAuthConfig } from '../api/session.api';
 import type { CurrentUser, LoginCredentials, SignInMethod } from './session.types';
 import { checkSilently, shouldCheckSilently, SILENT_AT_KEY, SILENT_OFF_KEY } from './silentSso';
 
-export const TOKEN_KEY = 'webatlas.token';
-/** How the stored token was obtained: a WebAtlas password, or the platform's single sign-on. */
+/**
+ * How this browser last signed in (a WebAtlas password, or the platform's single sign-on), present
+ * only while signed in. It is a hint, not a credential: the session itself is an HttpOnly cookie the
+ * API set, which no script can read. With the hint, a reload asks the API who is signed in; without
+ * it, an anonymous visitor makes no request that is bound to fail.
+ */
 export const METHOD_KEY = 'webatlas.signInMethod';
-/** The SSO ID token, kept only to end the Keycloak session on sign-out (id_token_hint). */
-export const ID_TOKEN_KEY = 'webatlas.idToken';
+/** Where tokens used to be kept, before the session moved into a cookie; removed on sight. */
+export const LEGACY_KEYS = ['webatlas.token', 'webatlas.idToken'] as const;
 
 type Status = 'anonymous' | 'authenticating' | 'authenticated';
 
@@ -17,8 +21,8 @@ interface SessionContextValue {
   currentUser: CurrentUser | null;
   method: SignInMethod;
   login: (c: LoginCredentials) => Promise<void>;
-  /** Stores the token the SSO callback delivered, then loads the user. */
-  completeSso: (token: string, idToken: string | null) => Promise<void>;
+  /** After the SSO callback set the session cookie: loads the user. */
+  completeSso: () => Promise<void>;
   /** The user signing out; with SSO this also ends the Keycloak session (a full-page redirect). */
   logout: () => void;
 }
@@ -29,17 +33,14 @@ const storedMethod = (): SignInMethod => (localStorage.getItem(METHOD_KEY) === '
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>(() =>
-    localStorage.getItem(TOKEN_KEY) ? 'authenticating' : 'anonymous'
+    localStorage.getItem(METHOD_KEY) ? 'authenticating' : 'anonymous'
   );
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [method, setMethod] = useState<SignInMethod>(storedMethod);
 
   // Forgets the session locally. Used on a 401 too, where redirecting to Keycloak would be wrong.
   const clear = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(METHOD_KEY);
-    localStorage.removeItem(ID_TOKEN_KEY);
-    setAuthToken(null);
     setCurrentUser(null);
     setMethod('local');
     setStatus('anonymous');
@@ -48,18 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     // Signing out means it: no silent sign-in in this tab until the user signs in again.
     sessionStorage.setItem(SILENT_OFF_KEY, '1');
-    const wasSso = localStorage.getItem(METHOD_KEY) === 'sso';
-    const idToken = localStorage.getItem(ID_TOKEN_KEY);
     clear();
-    if (!wasSso) return;
-    void fetchAuthConfig()
-      .then(({ sso }) => {
-        if (!sso) return;
-        const url = new URL(sso.endSessionUrl);
-        if (idToken) url.searchParams.set('id_token_hint', idToken);
-        window.location.assign(url.toString());
-      })
-      .catch(() => { /* the local session is gone; Keycloak's ends on its own timeout */ });
+    // The API clears the session cookie; after an SSO sign-in it also says where Keycloak's ends.
+    void logoutRequest()
+      .then(({ endSessionUrl }) => { if (endSessionUrl) window.location.assign(endSessionUrl); })
+      .catch(() => { /* signed out here; the cookie and Keycloak's session end on their own timeout */ });
   }, [clear]);
 
   // apiClient calls this on any 401 (expired/invalid token mid-session).
@@ -68,10 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (c: LoginCredentials) => {
     setStatus('authenticating');
     try {
-      const { token, user } = await loginRequest(c);
-      localStorage.setItem(TOKEN_KEY, token);
+      const { user } = await loginRequest(c);
       localStorage.setItem(METHOD_KEY, 'local');
-      setAuthToken(token);
       setCurrentUser(user);
       setMethod('local');
       setStatus('authenticated');
@@ -82,14 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clear]);
 
-  const completeSso = useCallback(async (token: string, idToken: string | null) => {
+  const completeSso = useCallback(async () => {
     setStatus('authenticating');
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(METHOD_KEY, 'sso');
-    if (idToken) localStorage.setItem(ID_TOKEN_KEY, idToken);
-    setAuthToken(token);
     try {
       const user = await fetchMe();
+      localStorage.setItem(METHOD_KEY, 'sso');
       setCurrentUser(user);
       setMethod('sso');
       setStatus('authenticated');
@@ -100,11 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clear]);
 
-  // Rehydrate once on mount from a stored token.
+  // Rehydrate once on mount: with the hint, ask the API who the session cookie belongs to.
   useEffect(() => {
-    const stored = localStorage.getItem(TOKEN_KEY);
-    if (!stored) return;
-    setAuthToken(stored);
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+    if (!localStorage.getItem(METHOD_KEY)) return;
     setStatus('authenticating');
     fetchMe()
       .then((user) => { setCurrentUser(user); setStatus('authenticated'); })
@@ -125,8 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void fetchAuthConfig()
       .then(({ sso }) => (sso ? checkSilently(sso.loginPath) : null))
       .then((found) => {
-        const token = found?.get('token');
-        if (live && token) return completeSso(token, found?.get('id_token') ?? null);
+        if (live && found) return completeSso();
       })
       .catch(() => { /* stays signed out; the sign-in button still works */ });
     return () => { live = false; };

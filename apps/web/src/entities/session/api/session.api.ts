@@ -2,8 +2,17 @@ import { apiRequest } from '../../../shared/api/apiClient';
 import { API_BASE_URL } from '../../../shared/config';
 import type { AuthConfig, CurrentUser, LoginCredentials } from '../model/session.types';
 
-export function loginRequest(c: LoginCredentials): Promise<{ token: string; user: CurrentUser }> {
+/** Signs in with a WebATLAS password; the API sets the session cookie and answers with the user. */
+export function loginRequest(c: LoginCredentials): Promise<{ user: CurrentUser }> {
   return apiRequest('/api/auth/login', { method: 'POST', body: JSON.stringify(c) });
+}
+
+/**
+ * Ends the session: the API clears its cookies and says where to end the Keycloak session too
+ * (null after a password sign-in, or when the provider is unreachable).
+ */
+export function logoutRequest(): Promise<{ endSessionUrl: string | null }> {
+  return apiRequest('/api/auth/logout', { method: 'POST' });
 }
 
 export async function fetchMe(): Promise<CurrentUser> {

@@ -7,6 +7,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // Isolation, proven: strangers learn nothing from any workspace route, the assistant DB role
 // cannot read the workspace schema (the GeoServer guard is tested in @webatlas/atlas-data).
@@ -55,7 +56,7 @@ async function tokenFor(who: string) {
     method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW }, remoteAddress: ADDRESS[who],
   });
   expect(res.statusCode).toBe(200);
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(who, token);
   return token;
 }

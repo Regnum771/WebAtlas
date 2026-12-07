@@ -32,11 +32,11 @@ describe('safeReturnTo', () => {
 });
 
 describe('SsoCallbackRoute', () => {
-  it('completes the session with the fragment token, drops the fragment and returns', async () => {
+  it('completes the cookie session, drops the fragment and returns', async () => {
     completeSso.mockResolvedValue(undefined);
-    renderAt('#token=T&id_token=I&returnTo=%2Fban-do');
+    renderAt('#ok=1&returnTo=%2Fban-do');
     expect(await screen.findByText('MAP')).toBeInTheDocument();
-    expect(completeSso).toHaveBeenCalledWith('T', 'I');
+    expect(completeSso).toHaveBeenCalledWith();
     expect(window.location.hash).toBe('');
   });
 
@@ -48,7 +48,7 @@ describe('SsoCallbackRoute', () => {
 
   it('shows a failure when loading the user fails', async () => {
     completeSso.mockRejectedValue(new Error('401'));
-    renderAt('#token=T');
+    renderAt('#ok=1');
     await waitFor(() => expect(screen.getByText('Không đăng nhập được. Vui lòng thử lại.')).toBeInTheDocument());
   });
 });
@@ -56,7 +56,7 @@ describe('SsoCallbackRoute', () => {
 describe('SsoCallbackRoute card (K5)', () => {
   it('is a titled card while it signs in', () => {
     completeSso.mockReturnValue(new Promise(() => {}));
-    renderAt('#token=t');
+    renderAt('#ok=1');
     const card = screen.getByRole('region', { name: 'Đăng nhập một lần' });
     expect(card).toHaveAttribute('data-slot', 'sso-return');
   });

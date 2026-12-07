@@ -1,6 +1,5 @@
 import WebGLTileLayer, { type Style as TileStyle } from 'ol/layer/WebGLTile';
 import GeoTIFF, { type SourceInfo } from 'ol/source/GeoTIFF';
-import { getAuthToken } from '../../../shared/api/apiClient';
 import { API_BASE_URL } from '../../../shared/config';
 import type { LayerSummary } from '../api/workspace.api';
 import { PERSONAL_LAYER_PROP } from '../../map/model/overlayLayers';
@@ -85,15 +84,14 @@ function rasterPlan(layer: LayerSummary): RasterPlan {
   return { source, color };
 }
 
-/** A raster layer of a personal map: its COG read by byte range with the session's token, drawn with WebGL. */
+/** A raster layer of a personal map: its COG read by byte range with the session cookie, drawn with WebGL. */
 export function createRasterLayer(mapId: string, layer: LayerSummary): WebGLTileLayer {
   const { source, color } = rasterPlan(layer);
-  const token = getAuthToken();
   const url = `${API_BASE_URL}/api/workspace/maps/${mapId}/layers/${layer.id}/raster`;
   return new WebGLTileLayer({
     source: new GeoTIFF({
       sources: [{ url, ...source }],
-      ...(token ? { sourceOptions: { headers: { Authorization: `Bearer ${token}` } } } : {}),
+      sourceOptions: { credentials: 'include' },
       normalize: true,
     }),
     style: { color },

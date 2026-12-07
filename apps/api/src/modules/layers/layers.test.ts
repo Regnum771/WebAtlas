@@ -5,6 +5,7 @@ import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { discardDraft, openDraft, versionsService } from '@webatlas/versioning';
 import { pinLayer, restoreActive, runStages, unpinLayer } from '@webatlas/versioning/testing';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 const app = buildApp();
 const ADMIN = 'layers-admin@webatlas.test';
@@ -22,7 +23,7 @@ async function tokenFor(email: string) {
   const cached = tokens.get(email);
   if (cached) return cached;
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: PW } });
-  const token = res.json().token as string;
+  const token = sessionTokenOf(res);
   tokens.set(email, token);
   return token;
 }

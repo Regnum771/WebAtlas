@@ -6,6 +6,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 // A2's analysis tools run for real: personal layer sources and their access rules, and the
 // clipped totals. Users are a2-<who>@webatlas.test, made and removed here (CI seeds none).
@@ -26,7 +27,7 @@ async function tokenFor(who: string) {
     method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW }, remoteAddress: ADDRESS[who],
   });
   expect(res.statusCode).toBe(200);
-  tokens.set(who, res.json().token as string);
+  tokens.set(who, sessionTokenOf(res));
   return tokens.get(who)!;
 }
 

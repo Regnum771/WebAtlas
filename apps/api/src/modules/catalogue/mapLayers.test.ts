@@ -5,6 +5,7 @@ import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
 import { catalogueRepository } from './repository';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * GET /api/catalogue/:id/layers — what a GeoNode Map (kind 'map') expands into: its constituent,
@@ -59,7 +60,7 @@ async function auth(who: string) {
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
     expect(res.statusCode).toBe(200);
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(who, token);
   }
   return { authorization: `Bearer ${token}` };

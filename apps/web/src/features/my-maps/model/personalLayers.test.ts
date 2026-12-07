@@ -45,7 +45,7 @@ vi.mock('ol/layer/WebGLTile', async (importOriginal) => {
 import WebGLTileLayer, { type Style as TileStyle } from 'ol/layer/WebGLTile';
 import GeoTIFF, { type Options as GeoTIFFOptions } from 'ol/source/GeoTIFF';
 import type { LayerSummary, PersonalFeature } from '../api/workspace.api';
-import { ApiError, setAuthToken } from '../../../shared/api/apiClient';
+import { ApiError } from '../../../shared/api/apiClient';
 import { API_BASE_URL } from '../../../shared/config';
 import { isPersonalLayer, PERSONAL_HIT_TOLERANCE } from '../../map/model/overlayLayers';
 import {
@@ -108,7 +108,6 @@ beforeEach(() => {
   built.tile.length = 0;
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
-  setAuthToken(null);
 });
 
 describe('syncPersonalLayers', () => {
@@ -253,8 +252,7 @@ describe('raster layers', () => {
     await vi.waitFor(() => expect(built.tile).toHaveLength(before + 1));
   };
 
-  it("a raster entry builds a WebGLTile over the layer's raster URL with the bearer header", async () => {
-    setAuthToken('tok-1');
+  it("a raster entry builds a WebGLTile over the layer's raster URL, read with the session cookie", async () => {
     const map = makeMap();
     await syncAndLoad(map, [entry(RGB, { zIndex: 803, opacity: 0.7 })]);
     const tile = personalLayers(map).find((l) => l.get('id') === 'ws:l5') as unknown as WebGLTileLayer;
@@ -269,13 +267,14 @@ describe('raster layers', () => {
     const options = lastGeoTIFF();
     expect(options.sources).toHaveLength(1);
     expect(options.sources[0].url).toBe(url);
-    expect(options.sourceOptions?.headers).toEqual({ Authorization: 'Bearer tok-1' });
+    expect(options.sourceOptions).toEqual({ credentials: 'include' });
     expect(options.normalize).toBe(true);
-    // The source really asks for the COG with the token.
+    // The source really asks for the COG with the cookie, and no token.
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [requested, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(String(requested)).toBe(url);
-    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-1');
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
     // Bands 1-3 as red, green and blue; the alpha band the worker added masks.
     expect(lastStyle().color).toEqual(['array', ['band', 1], ['band', 2], ['band', 3], ['band', 4]]);
 

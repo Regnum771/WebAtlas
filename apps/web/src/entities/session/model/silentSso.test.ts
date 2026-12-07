@@ -20,7 +20,7 @@ describe('shouldCheckSilently', () => {
 describe('checkSilently', () => {
   afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ''; });
 
-  it('runs the silent sign-in in a hidden frame and takes its token', async () => {
+  it('runs the silent sign-in in a hidden frame and takes its outcome', async () => {
     window.history.replaceState(null, '', '/du-lieu?x=1');
     const found = checkSilently('/api/auth/oidc/login');
     const frame = frameOf();
@@ -29,8 +29,8 @@ describe('checkSilently', () => {
     expect(src.pathname).toBe('/api/auth/oidc/login');
     expect(src.searchParams.get('silent')).toBe('1');
     expect(src.searchParams.get('returnTo')).toBe('/du-lieu?x=1');
-    post(frame, { type: 'webatlas-sso-silent', result: 'token=T&id_token=I' });
-    expect((await found)?.get('token')).toBe('T');
+    post(frame, { type: 'webatlas-sso-silent', result: 'ok=1&returnTo=%2Fban-do' });
+    expect((await found)?.get('returnTo')).toBe('/ban-do');
     expect(document.querySelector('iframe')).toBeNull();
   });
 
@@ -44,9 +44,9 @@ describe('checkSilently', () => {
     vi.useFakeTimers();
     const found = checkSilently('/api/auth/oidc/login');
     const frame = frameOf();
-    post(frame, { type: 'webatlas-sso-silent', result: 'token=EVIL' }, 'https://evil.example');
+    post(frame, { type: 'webatlas-sso-silent', result: 'ok=1' }, 'https://evil.example');
     window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'webatlas-sso-silent', result: 'token=EVIL' }, origin: window.location.origin, source: window,
+      data: { type: 'webatlas-sso-silent', result: 'ok=1' }, origin: window.location.origin, source: window,
     }));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await found).toBeNull();

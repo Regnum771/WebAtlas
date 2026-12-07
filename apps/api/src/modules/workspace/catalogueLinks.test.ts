@@ -4,6 +4,7 @@ import { buildApp } from '../../server';
 import { getPool } from '../../db/pool';
 import { usersRepository } from '../users/repository';
 import { hashPassword } from '../../lib/password';
+import { sessionTokenOf } from '../../test/sessionToken';
 
 /*
  * Catalogue links in a personal map (layer kind 'catalogue'): the layer row names a
@@ -34,7 +35,7 @@ async function call(who: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', ur
   if (!token) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: who, password: PW } });
     expect(res.statusCode).toBe(200);
-    token = res.json().token as string;
+    token = sessionTokenOf(res);
     tokens.set(who, token);
   }
   return app.inject({

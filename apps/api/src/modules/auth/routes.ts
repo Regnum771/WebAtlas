@@ -7,6 +7,7 @@ import {
   STATE_COOKIE, STATE_TTL_MS, type OidcClient,
 } from './oidc';
 import { resolveSsoUser } from './sso';
+import { appendCookies, clearSessionCookies, isSecure, readIdToken, sessionCookies } from './session';
 
 const LOGIN_PATH = '/api/auth/oidc/login';
 /**
@@ -66,12 +67,39 @@ export default async function authRoutes(app: FastifyInstance) {
     }
   });
 
+  /**
+   * Signing out: the session cookies go, and the answer says where to end the Keycloak session too
+   * (with the ID token as id_token_hint, which only this cookie still holds). A POST, so the CSRF
+   * header guards it like any other write.
+   */
+  app.post('/logout', async (req, reply) => {
+    const secure = isSecure(req);
+    const idToken = readIdToken(req);
+    appendCookies(reply, clearSessionCookies(secure));
+    reply.header('cache-control', 'no-store');
+    let endSessionUrl: string | null = null;
+    const s = sso();
+    if (s && idToken) {
+      try {
+        const base = await s.c.endSessionUrl();
+        if (base) {
+          const url = new URL(base);
+          url.searchParams.set('id_token_hint', idToken);
+          endSessionUrl = url.toString();
+        }
+      } catch (e) {
+        app.log.warn({ err: e }, 'SSO provider unreachable at sign-out; its session ends on its own timeout');
+      }
+    }
+    return { endSessionUrl };
+  });
+
   const handBack = (
     reply: FastifyReply, cfg: OidcConfig, fragment: Record<string, string>, secure: boolean, silent = false,
   ) => {
     reply.header('set-cookie', stateCookie('', 0, secure));
     reply.header('cache-control', 'no-store');
-    // The token rides in the fragment: it never reaches a server log or a Referer header.
+    // The fragment carries only the outcome; the session itself went into an HttpOnly cookie.
     const page = silent ? SILENT_PAGE : '/dang-nhap/xong';
     return reply.redirect(`${cfg.webOrigin}${page}#${new URLSearchParams(fragment).toString()}`, 303);
   };
@@ -126,7 +154,8 @@ export default async function authRoutes(app: FastifyInstance) {
       const result = await resolveSsoUser(app, redeemed.identity);
       if ('refused' in result) return back({ error: result.refused });
       const token = app.jwt.sign({ sub: result.user.id, role: result.user.role });
-      return back({ token, id_token: redeemed.idToken, returnTo: saved.returnTo });
+      appendCookies(reply, sessionCookies(token, redeemed.idToken ?? null, secure));
+      return back({ ok: '1', returnTo: saved.returnTo });
     },
   );
 }
