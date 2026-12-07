@@ -58,6 +58,13 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] += ["webatlas_bridge.context_proce
 RESOURCE_PUBLISHING = True
 ADMIN_MODERATE_UPLOADS = True
 
+# GeoNode's /proxy/ fetches only from PROXY_ALLOWED_HOSTS and the hosts of registered remote services.
+# GeoNode's defaults also let through ANY host whose URL contains a "needle" (ows, wms, wfs,
+# getcapabilities...), which made it an open relay for anonymous visitors (docs/09 S-23). No needles:
+# a remote server is reached through the proxy once it is registered as a service.
+PROXY_ALLOWED_PARAMS_NEEDLES = ()
+PROXY_ALLOWED_PATH_NEEDLES = ()
+
 # GeoNode under a path of the WebATLAS hostname: https://webatlas.datasphere.id.vn/catalogue/ (the
 # edge strips /catalogue before GeoNode's nginx; FORCE_SCRIPT_NAME puts it back into every URL Django
 # makes). Only when SITEURL is HTTPS, so a local or SSH-tunnel stack keeps plain HTTP and the root.
