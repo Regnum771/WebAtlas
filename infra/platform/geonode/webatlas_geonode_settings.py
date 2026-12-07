@@ -66,6 +66,7 @@ ADMIN_MODERATE_UPLOADS = True
 # GeoNode's defaults also let through ANY host whose URL contains a "needle" (ows, wms, wfs,
 # getcapabilities...), which made it an open relay for anonymous visitors (docs/09 S-23). No needles:
 # a remote server is reached through the proxy once it is registered as a service.
+# geonode_mapstore_client adds its needles back when it starts: webatlas_bridge/apps.py empties them last.
 PROXY_ALLOWED_PARAMS_NEEDLES = ()
 PROXY_ALLOWED_PATH_NEEDLES = ()
 

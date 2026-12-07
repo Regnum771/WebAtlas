@@ -17,3 +17,11 @@ class WebatlasBridgeConfig(AppConfig):
         if ours:
             dirs = settings.TEMPLATES[0]["DIRS"]
             settings.TEMPLATES[0]["DIRS"] = ours + [d for d in dirs if d not in ours]
+
+        # docs/09 S-23: geonode_mapstore_client's ready() (earlier, as above) appends "needles" to the
+        # proxy settings: any host whose URL contains wms, ows, tms, getmap... then passes /proxy/, which
+        # made it an open relay for anonymous visitors. Emptied here, after it, so only
+        # PROXY_ALLOWED_HOSTS and the hosts of registered remote services remain. The view reads the
+        # settings on every request.
+        settings.PROXY_ALLOWED_PARAMS_NEEDLES = ()
+        settings.PROXY_ALLOWED_PATH_NEEDLES = ()
