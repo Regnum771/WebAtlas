@@ -96,6 +96,9 @@ if SITEURL.startswith("https://"):  # noqa: F405
     # Signing in goes straight to Keycloak (the realm's one session), no provider button.
     LOGIN_URL = f"{_PREFIX}/account/{SOCIALACCOUNT_OIDC_PROVIDER}/login/"
     SOCIALACCOUNT_LOGIN_ON_GET = True
+    # Resource links (a map's "view", the section lists) keep the prefix: webatlas_bridge/hooksets.py.
+    if _PREFIX:
+        GEONODE_CLIENT_HOOKSET = "webatlas_bridge.hooksets.WebatlasHookSet"
 
 # Silent single sign-on (webatlas_bridge/silent_sso.py): an anonymous page view checks Keycloak with
 # prompt=none, so a user signed in on WebATLAS or Dagster is signed in here without a click.

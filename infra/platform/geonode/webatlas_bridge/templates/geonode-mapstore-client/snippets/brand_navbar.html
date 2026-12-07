@@ -68,4 +68,20 @@
         if (search) search.setAttribute("placeholder", "{% wa_t 'Search the catalogue' 'Tìm trong danh mục' %}");
         window.addEventListener("hashchange", manageUrlChange);
     })();
+    // A resource link without the path GeoNode is served under (/catalogue/#/map/39, as GeoNode handed
+    // them out before webatlas_bridge/hooksets.py) lands on the home page, which cannot show a resource:
+    // send it on to GeoNode's client page, where the viewer is. Without a prefix the two paths differ
+    // ("/" and "/catalogue/") and nothing happens.
+    (function () {
+        var home = "{% url 'home' %}";
+        var client = home + "catalogue/";
+        function toViewer() {
+            if (window.location.pathname === home &&
+                /^#\/(map|dataset|document|geostory|dashboard|viewer|mapviewer)\//.test(window.location.hash)) {
+                window.location.replace(client + window.location.hash);
+            }
+        }
+        toViewer();
+        window.addEventListener("hashchange", toViewer);
+    })();
 </script>
